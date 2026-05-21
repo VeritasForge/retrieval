@@ -44,4 +44,25 @@ describe("parseHtmlMetadata", () => {
     expect(result.title).toBeNull();
     expect(result.faviconUrl).toBe("https://example.com/favicon.ico");
   });
+
+  // T2: og:title / twitter:title 우선순위 테스트
+  it("[Happy] og:title이 <title>보다 우선", () => {
+    const html = `<html><head><title>Generic</title><meta property="og:title" content="Real Title" /></head></html>`;
+    expect(parseHtmlMetadata(html, baseUrl).title).toBe("Real Title");
+  });
+
+  it("[Boundary] og:title 없으면 twitter:title 사용", () => {
+    const html = `<html><head><title>Generic</title><meta name="twitter:title" content="Twitter Title" /></head></html>`;
+    expect(parseHtmlMetadata(html, baseUrl).title).toBe("Twitter Title");
+  });
+
+  it("[Boundary] og:title이 빈 문자열이면 twitter:title로 폴스루", () => {
+    const html = `<html><head><title>Generic</title><meta property="og:title" content="" /><meta name="twitter:title" content="Twitter Title" /></head></html>`;
+    expect(parseHtmlMetadata(html, baseUrl).title).toBe("Twitter Title");
+  });
+
+  it("[Error] og:title 태그에 content 속성 없음 — 우아하게 <title>로 폴스루", () => {
+    const html = `<html><head><title>Generic</title><meta property="og:title" /></head></html>`;
+    expect(parseHtmlMetadata(html, baseUrl).title).toBe("Generic");
+  });
 });

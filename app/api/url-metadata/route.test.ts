@@ -75,8 +75,8 @@ describe("GET /api/url-metadata", () => {
     expect(json.title).toBe("Final");
   });
 
-  // [Boundary]
-  it("[Boundary] fetch가 실패해도 200 + host fallback", async () => {
+  // [Boundary] — T4 동작 변경: fetch 실패 시 url hint 폴백 (T4 plan 의도)
+  it("[Boundary] fetch가 실패하면 200 + url hint + host fallback", async () => {
     vi.mocked(getAuthUserId).mockResolvedValue("user-1");
     vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
     fetchMock.mockRejectedValue(new Error("network"));
@@ -84,12 +84,12 @@ describe("GET /api/url-metadata", () => {
     const res = await GET(makeRequest("https://example.com/foo"));
     const json = await res.json();
     expect(res.status).toBe(200);
-    expect(json.title).toBeNull();
+    expect(json.title).toBe("Foo"); // T4: hint fallback
     expect(json.host).toBe("example.com");
   });
 
   // [Boundary] C2: redirect 의 Location 이 사설 IP면 fallback
-  it("[Boundary] redirect Location 이 검증 실패 시 host fallback", async () => {
+  it("[Boundary] redirect Location 검증 실패 시 url hint + host fallback", async () => {
     vi.mocked(getAuthUserId).mockResolvedValue("user-1");
     vi.mocked(validateUrlForFetch)
       .mockResolvedValueOnce({ ok: true, resolvedAddress: "1.2.3.4" })  // 첫 URL
@@ -102,7 +102,21 @@ describe("GET /api/url-metadata", () => {
 
     const res = await GET(makeRequest("https://example.com/foo"));
     const json = await res.json();
+    expect(json.title).toBe("Foo"); // T4: hint fallback
+    expect(json.host).toBe("example.com");
+  });
+
+  // [Boundary] — hint 추출 불가 URL (path 없음) → title이 진짜로 null인 케이스 커버
+  it("[Boundary] fetch 실패 + hint 추출 불가 URL (root) → title null", async () => {
+    vi.mocked(getAuthUserId).mockResolvedValue("user-1");
+    vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
+    fetchMock.mockRejectedValue(new Error("network"));
+
+    const res = await GET(makeRequest("https://example.com/"));
+    const json = await res.json();
+    expect(res.status).toBe(200);
     expect(json.title).toBeNull();
+    expect(json.iconKey).toBeNull();
     expect(json.host).toBe("example.com");
   });
 
@@ -128,5 +142,56 @@ describe("GET /api/url-metadata", () => {
 
     const res = await GET(makeRequest("http://10.0.0.1/foo"));
     expect(res.status).toBe(400);
+  });
+
+  // T4: iconKey + url hint 통합
+  it("[Happy] 200 + og:title 있는 응답 → og:title 사용, iconKey 매핑 (LeetCode → code-2)", async () => {
+    vi.mocked(getAuthUserId).mockResolvedValue("user-1");
+    vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-length", "200"]]),
+      text: async () =>
+        `<html><head><title>Generic</title><meta property="og:title" content="Real LeetCode Title" /></head></html>`,
+    });
+
+    const res = await GET(makeRequest("https://leetcode.com/problems/two-sum"));
+    const json = await res.json();
+    expect(json.title).toBe("Real LeetCode Title");
+    expect(json.iconKey).toBe("code-2");
+  });
+
+  it("[Boundary] 200 + title 추출 실패 (og/twitter/title 모두 부재) → url hint 사용, iconKey 매핑", async () => {
+    vi.mocked(getAuthUserId).mockResolvedValue("user-1");
+    vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-length", "100"]]),
+      text: async () => `<html><head></head><body></body></html>`,
+    });
+
+    const res = await GET(makeRequest("https://leetcode.com/problems/first-bad-version"));
+    const json = await res.json();
+    expect(json.title).toBe("First Bad Version");
+    expect(json.iconKey).toBe("code-2");
+  });
+
+  it("[Error] 403 응답 (Cloudflare 차단) → fallback 객체에 url hint + iconKey 'code-2'", async () => {
+    vi.mocked(getAuthUserId).mockResolvedValue("user-1");
+    vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 403,
+      headers: new Map(),
+    });
+
+    const res = await GET(makeRequest("https://leetcode.com/problems/number-of-1-bits"));
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.title).toBe("Number Of 1 Bits");
+    expect(json.iconKey).toBe("code-2");
+    expect(json.host).toBe("leetcode.com");
   });
 });

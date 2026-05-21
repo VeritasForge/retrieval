@@ -4,6 +4,8 @@ import { getAuthUserId, unauthorized } from "@/lib/auth-utils";
 import { validateUrlForFetch } from "@/lib/url-validate";
 import { normalizeUrl } from "@/lib/url-normalize";
 import { parseHtmlMetadata } from "@/lib/html-metadata";
+import { getUrlHint } from "@/lib/url-hint";
+import { getDomainIconKey, type IconKey } from "@/lib/domain-icon";
 
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 1024 * 1024; // 1MB
@@ -13,6 +15,7 @@ type Metadata = {
   title: string | null;
   faviconUrl: string | null;
   host: string;
+  iconKey: IconKey | null;
 };
 
 async function fetchOnce(target: string): Promise<Response | null> {
@@ -33,7 +36,9 @@ async function fetchOnce(target: string): Promise<Response | null> {
 
 async function fetchAndParseMetadata(url: string): Promise<Metadata> {
   const host = new URL(url).host;
-  const fallback: Metadata = { title: null, faviconUrl: null, host };
+  const iconKey = getDomainIconKey(url);
+  const hintTitle = getUrlHint(url);
+  const fallback: Metadata = { title: hintTitle, faviconUrl: null, host, iconKey };
 
   try {
     let res = await fetchOnce(url);
@@ -62,7 +67,12 @@ async function fetchAndParseMetadata(url: string): Promise<Metadata> {
     if (html.length > MAX_RESPONSE_BYTES) return fallback;
 
     const parsed = parseHtmlMetadata(html, url);
-    return { title: parsed.title, faviconUrl: parsed.faviconUrl, host };
+    return {
+      title: parsed.title ?? hintTitle,
+      faviconUrl: parsed.faviconUrl,
+      host,
+      iconKey,
+    };
   } catch {
     return fallback;
   }

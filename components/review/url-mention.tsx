@@ -3,11 +3,13 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Link as LinkIcon } from "lucide-react";
+import { ICON_REGISTRY, type IconKey } from "@/lib/domain-icon";
 
 type Metadata = {
   title: string | null;
   faviconUrl: string | null;
   host: string;
+  iconKey: IconKey | null;
 };
 
 function getHost(url: string): string {
@@ -31,13 +33,18 @@ export function UrlMention({ url }: { url: string }) {
     dedupingInterval: 60_000,
     shouldRetryOnError: false,
   });
-  const [faviconFailed, setFaviconFailed] = useState(false); // H1
+  const [faviconFailed, setFaviconFailed] = useState(false);
 
   const fallbackHost = getHost(url);
   const label =
     !data || error || !data.title ? (data?.host ?? fallbackHost) : data.title;
   const favicon = data?.faviconUrl ?? null;
-  const showFavicon = favicon && !faviconFailed; // H1
+  const showFavicon = favicon && !faviconFailed;
+
+  // 로딩 중(data === undefined && !error)에는 iconKey 미적용 → LinkIcon 유지
+  const isLoading = !data && !error;
+  const iconKey = !isLoading && data?.iconKey ? data.iconKey : null;
+  const IconComponent = iconKey ? ICON_REGISTRY[iconKey] ?? null : null;
 
   return (
     <a
@@ -53,12 +60,19 @@ export function UrlMention({ url }: { url: string }) {
           alt="favicon"
           className="h-3 w-3"
           aria-hidden
-          onError={() => setFaviconFailed(true)} // H1
+          onError={() => setFaviconFailed(true)}
+        />
+      ) : IconComponent ? (
+        <IconComponent
+          className="h-3 w-3"
+          aria-hidden
+          data-testid="url-mention-icon"
+          data-icon-key={iconKey}
         />
       ) : (
         <LinkIcon className="h-3 w-3" aria-hidden />
       )}
-      <span className="truncate">{label}</span>
+      <span className="truncate max-w-[20ch]">{label}</span>
     </a>
   );
 }

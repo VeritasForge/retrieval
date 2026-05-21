@@ -5,12 +5,24 @@ export type ParsedMetadata = {
   faviconUrl: string | null;
 };
 
+function firstNonEmpty(...values: (string | undefined | null)[]): string | null {
+  for (const v of values) {
+    if (v != null) {
+      const trimmed = v.trim();
+      if (trimmed !== "") return trimmed;
+    }
+  }
+  return null;
+}
+
 export function parseHtmlMetadata(html: string, baseUrl: string): ParsedMetadata {
   const root = parse(html);
 
-  const titleEl = root.querySelector("title");
-  const titleText = titleEl?.text?.trim() ?? "";
-  const title = titleText === "" ? null : titleText;
+  const title = firstNonEmpty(
+    root.querySelector("meta[property='og:title']")?.getAttribute("content"),
+    root.querySelector("meta[name='twitter:title']")?.getAttribute("content"),
+    root.querySelector("title")?.text
+  );
 
   const iconLink =
     root.querySelector("link[rel='icon']") ??

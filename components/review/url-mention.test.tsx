@@ -80,4 +80,88 @@ describe("UrlMention", () => {
     renderWithFreshCache(<UrlMention url="https://example.com/foo" />);
     await waitFor(() => expect(screen.getByText("example.com")).toBeTruthy());
   });
+
+  // T5: iconKey 폴백 통합 테스트
+  it("[Happy] favicon 있음 + iconKey 있음 → favicon 우선 (iconKey 무시)", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        title: "Two Sum",
+        faviconUrl: "https://leetcode.com/favicon.ico",
+        host: "leetcode.com",
+        iconKey: "code-2",
+      }),
+    });
+    renderWithFreshCache(<UrlMention url="https://leetcode.com/problems/two-sum" />);
+    await waitFor(() => expect(screen.getByText("Two Sum")).toBeTruthy());
+    // favicon img가 렌더되어야 함, iconKey 폴백 SVG는 없어야 함
+    expect(screen.getByRole("img", { hidden: true })).toBeTruthy();
+    expect(screen.queryByTestId("url-mention-icon")).toBeNull();
+  });
+
+  it("[Boundary] 로딩 중에는 iconKey 무시하고 LinkIcon 유지", () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    renderWithFreshCache(<UrlMention url="https://leetcode.com/problems/two-sum" />);
+    // 로딩 중 host text, favicon 없음, iconKey 미적용
+    expect(screen.getByText("leetcode.com")).toBeTruthy();
+    expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+    expect(screen.queryByTestId("url-mention-icon")).toBeNull();
+  });
+
+  it("[Boundary] data 도착 + favicon 없음 + iconKey='code-2' → Code2 SVG", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        title: "Two Sum",
+        faviconUrl: null,
+        host: "leetcode.com",
+        iconKey: "code-2",
+      }),
+    });
+    renderWithFreshCache(<UrlMention url="https://leetcode.com/problems/two-sum" />);
+    await waitFor(() => expect(screen.getByText("Two Sum")).toBeTruthy());
+    // iconKey SVG가 렌더되어야 함
+    const icon = await screen.findByTestId("url-mention-icon");
+    expect(icon.getAttribute("data-icon-key")).toBe("code-2");
+    // favicon img는 없어야 함
+    expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+  });
+
+  it("[Boundary] data 도착 + favicon 없음 + iconKey null → LinkIcon (registry 아이콘 없음)", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        title: "Foo",
+        faviconUrl: null,
+        host: "example.com",
+        iconKey: null,
+      }),
+    });
+    renderWithFreshCache(<UrlMention url="https://example.com/foo" />);
+    await waitFor(() => expect(screen.getByText("Foo")).toBeTruthy());
+    expect(screen.queryByTestId("url-mention-icon")).toBeNull();
+    expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+  });
+
+  it("[Error] favicon onError + iconKey='code-2' → Code2로 폴백", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        title: "Two Sum",
+        faviconUrl: "https://leetcode.com/dead-favicon.png",
+        host: "leetcode.com",
+        iconKey: "code-2",
+      }),
+    });
+    renderWithFreshCache(<UrlMention url="https://leetcode.com/problems/two-sum" />);
+    const img = await screen.findByRole("img", { hidden: true });
+    fireEvent.error(img);
+    // img 사라지고 iconKey SVG로 폴백
+    await waitFor(() => {
+      expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+      expect(screen.getByTestId("url-mention-icon").getAttribute("data-icon-key")).toBe(
+        "code-2"
+      );
+    });
+  });
 });
