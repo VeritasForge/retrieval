@@ -158,7 +158,8 @@ export default function DashboardPage() {
       {/* FAB - Floating Add Button */}
       <button
         onClick={openAddTaskModal}
-        className="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-colors z-50"
+        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground ring-1 ring-primary/50 shadow-[0_0_0_2px_color-mix(in_oklab,var(--primary),transparent_55%),0_0_22px_color-mix(in_oklab,var(--primary),transparent_30%),0_0_44px_color-mix(in_oklab,var(--primary),transparent_55%)] transition-all hover:bg-primary/90 hover:shadow-[0_0_0_2px_color-mix(in_oklab,var(--primary),transparent_30%),0_0_30px_color-mix(in_oklab,var(--primary),transparent_15%),0_0_60px_color-mix(in_oklab,var(--primary),transparent_40%)]"
+        aria-label="새 작업 추가"
       >
         <Plus className="h-6 w-6" />
       </button>

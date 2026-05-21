@@ -10,16 +10,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default:
+          "bg-primary text-primary-foreground uppercase tracking-wider shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary),transparent_60%),0_0_10px_color-mix(in_oklab,var(--primary),transparent_55%)] hover:bg-primary/90 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary),transparent_40%),0_0_18px_color-mix(in_oklab,var(--primary),transparent_30%),0_0_36px_color-mix(in_oklab,var(--primary),transparent_60%)] [a]:hover:bg-primary/90",
         outline:
-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-primary/40 bg-transparent text-primary uppercase tracking-wider hover:bg-primary/10 hover:text-primary hover:shadow-[0_0_12px_color-mix(in_oklab,var(--primary),transparent_55%)] aria-expanded:bg-primary/10 aria-expanded:text-primary dark:border-primary/50 dark:bg-transparent dark:hover:bg-primary/15",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "bg-secondary text-secondary-foreground uppercase tracking-wider shadow-[0_0_0_1px_color-mix(in_oklab,var(--destructive),transparent_70%),0_0_10px_color-mix(in_oklab,var(--destructive),transparent_70%)] hover:bg-secondary/85 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--destructive),transparent_55%),0_0_18px_color-mix(in_oklab,var(--destructive),transparent_55%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "text-foreground/85 hover:bg-primary/10 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary dark:hover:bg-primary/15",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-destructive/15 text-destructive uppercase tracking-wider shadow-[0_0_10px_color-mix(in_oklab,var(--destructive),transparent_65%)] hover:bg-destructive/25 hover:shadow-[0_0_18px_color-mix(in_oklab,var(--destructive),transparent_45%)] focus-visible:border-destructive/40 focus-visible:ring-destructive/30 dark:bg-destructive/25 dark:hover:bg-destructive/35 dark:focus-visible:ring-destructive/40",
+        link: "text-primary underline-offset-4 hover:underline hover:text-secondary-foreground",
       },
       size: {
         default:
