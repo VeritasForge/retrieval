@@ -14,6 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
+import { STRATEGIES_KEY } from "@/lib/dashboard-mutations";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
 type Strategy = {
@@ -23,8 +24,6 @@ type Strategy = {
   intervals: number[] | null;
   isDefault: boolean;
 };
-
-const STRATEGIES_KEY = "/api/strategies";
 
 export default function StrategiesPage() {
   const { data: strategies = [], error, mutate: mutateStrategies } = useSWR<Strategy[]>(

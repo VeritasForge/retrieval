@@ -10,6 +10,7 @@ import { CategoryPerformance } from "@/components/statistics/category-performanc
 import { GraduationStatus } from "@/components/statistics/graduation-status";
 import { today } from "@/lib/utils";
 import { fetcher } from "@/lib/fetcher";
+import { STATISTICS_KEY } from "@/lib/dashboard-mutations";
 import type { HeatmapDay } from "@/lib/heatmap-grid";
 
 type Stats = {
@@ -29,7 +30,7 @@ type Stats = {
 
 export default function StatisticsPage() {
   // 무거운 API이므로 focus 재검증/실패 재시도 비활성화
-  const { data: stats, error } = useSWR<Stats>("/api/statistics", fetcher, {
+  const { data: stats, error } = useSWR<Stats>(STATISTICS_KEY, fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   });

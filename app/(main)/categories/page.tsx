@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { fetcher } from "@/lib/fetcher";
+import { CATEGORIES_KEY } from "@/lib/dashboard-mutations";
 import { Plus, GripVertical, Pencil, Trash2 } from "lucide-react";
 
 type Category = {
@@ -23,8 +24,6 @@ type Category = {
   isDefault: boolean;
   displayOrder: number;
 };
-
-const CATEGORIES_KEY = "/api/categories";
 
 export default function CategoriesPage() {
   const { data: categories = [], error, mutate: mutateCategories } = useSWR<Category[]>(
