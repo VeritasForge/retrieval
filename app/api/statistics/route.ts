@@ -3,8 +3,8 @@ import { db } from "@/db";
 import { reviewSchedules, tasks, categories } from "@/db/schema";
 import { and, eq, sql, gte, lte } from "drizzle-orm";
 import { getAuthUserId, unauthorized } from "@/lib/auth-utils";
-import { today, addDays } from "@/lib/utils";
-import { calculateCurrentStreak } from "@/lib/streak";
+import { today, addDays, getKstDayOfWeek } from "@/lib/utils";
+import { calculateCurrentStreak, buildCompletedDateSet } from "@/lib/streak";
 
 export async function GET(request: Request) {
   const userId = await getAuthUserId();
@@ -14,6 +14,8 @@ export async function GET(request: Request) {
   const yearParam = searchParams.get("year");
   const todayStr = today();
   const twoWeeksAgo = addDays(todayStr, -14);
+  const STREAK_LOOKBACK_DAYS = 400;
+  const streakLookbackStart = addDays(todayStr, -STREAK_LOOKBACK_DAYS);
 
   let heatmapStart: string;
   let heatmapEnd: string;
@@ -25,79 +27,133 @@ export async function GET(request: Request) {
     heatmapEnd = todayStr;
   }
 
-  // 일별 복습수 (최근 2주)
-  const dailyCounts = await db
-    .select({
-      date: reviewSchedules.scheduledDate,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(reviewSchedules)
-    .where(
-      and(
-        eq(reviewSchedules.userId, userId),
-        eq(reviewSchedules.status, "completed"),
-        gte(reviewSchedules.scheduledDate, twoWeeksAgo)
-      )
-    )
-    .groupBy(reviewSchedules.scheduledDate)
-    .orderBy(reviewSchedules.scheduledDate);
+  // KST 기준 이번 주 시작일 (서버 TZ 독립)
+  const weekStart = addDays(todayStr, -getKstDayOfWeek(todayStr));
 
-  // 이번 주 완료율
-  const weekStart = addDays(todayStr, -new Date().getDay());
-  const weekStats = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      completed: sql<number>`count(*) filter (where ${reviewSchedules.status} = 'completed')::int`,
-    })
-    .from(reviewSchedules)
-    .where(
-      and(
-        eq(reviewSchedules.userId, userId),
-        gte(reviewSchedules.scheduledDate, weekStart),
-        sql`${reviewSchedules.scheduledDate} <= ${todayStr}`
+  // 7개 독립 쿼리를 병렬 실행 (async-parallel 룰)
+  const [
+    dailyCounts,
+    weekStatsRows,
+    completedDateRows,
+    heatmapRows,
+    firstCompletedRows,
+    categoryPerf,
+    graduatedTasks,
+  ] = await Promise.all([
+    // 1) 일별 복습수 (최근 2주)
+    db
+      .select({
+        date: reviewSchedules.scheduledDate,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(reviewSchedules)
+      .where(
+        and(
+          eq(reviewSchedules.userId, userId),
+          eq(reviewSchedules.status, "completed"),
+          gte(reviewSchedules.scheduledDate, twoWeeksAgo)
+        )
       )
-    );
+      .groupBy(reviewSchedules.scheduledDate)
+      .orderBy(reviewSchedules.scheduledDate),
 
-  // 스트릭 계산 — 완료된 모든 날짜를 단일 쿼리로 가져와 JS에서 연속성 검사
-  // (이전: 매일마다 DB 왕복 N+1 쿼리 → 현재: 1회 쿼리)
-  const completedDateRows = await db
-    .select({ date: reviewSchedules.scheduledDate })
-    .from(reviewSchedules)
-    .where(
-      and(
-        eq(reviewSchedules.userId, userId),
-        eq(reviewSchedules.status, "completed")
+    // 2) 이번 주 완료율
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        completed: sql<number>`count(*) filter (where ${reviewSchedules.status} = 'completed')::int`,
+      })
+      .from(reviewSchedules)
+      .where(
+        and(
+          eq(reviewSchedules.userId, userId),
+          gte(reviewSchedules.scheduledDate, weekStart),
+          sql`${reviewSchedules.scheduledDate} <= ${todayStr}`
+        )
+      ),
+
+    // 3) 스트릭용 완료 날짜 (최대 400일 lookback)
+    db
+      .select({ date: reviewSchedules.scheduledDate })
+      .from(reviewSchedules)
+      .where(
+        and(
+          eq(reviewSchedules.userId, userId),
+          eq(reviewSchedules.status, "completed"),
+          gte(reviewSchedules.scheduledDate, streakLookbackStart)
+        )
       )
-    )
-    .groupBy(reviewSchedules.scheduledDate);
-  const completedDateSet = new Set(completedDateRows.map((r) => r.date));
+      .groupBy(reviewSchedules.scheduledDate),
+
+    // 4) 히트맵 (날짜 + 카테고리별 breakdown)
+    db
+      .select({
+        date: reviewSchedules.scheduledDate,
+        categoryName: categories.name,
+        colorHex: categories.colorHex,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(reviewSchedules)
+      .innerJoin(tasks, eq(reviewSchedules.taskId, tasks.id))
+      .innerJoin(categories, eq(tasks.categoryId, categories.id))
+      .where(
+        and(
+          eq(reviewSchedules.userId, userId),
+          eq(reviewSchedules.status, "completed"),
+          gte(reviewSchedules.scheduledDate, heatmapStart),
+          lte(reviewSchedules.scheduledDate, heatmapEnd)
+        )
+      )
+      .groupBy(
+        reviewSchedules.scheduledDate,
+        categories.name,
+        categories.colorHex
+      ),
+
+    // 5) 사용 가능 연도 (가장 오래된 완료)
+    db
+      .select({
+        date: sql<string | null>`min(${reviewSchedules.scheduledDate})`,
+      })
+      .from(reviewSchedules)
+      .where(
+        and(
+          eq(reviewSchedules.userId, userId),
+          eq(reviewSchedules.status, "completed")
+        )
+      ),
+
+    // 6) 카테고리별 성과
+    db
+      .select({
+        categoryId: tasks.categoryId,
+        categoryName: categories.name,
+        colorHex: categories.colorHex,
+        total: sql<number>`count(${reviewSchedules.id})::int`,
+        completed: sql<number>`count(*) filter (where ${reviewSchedules.status} = 'completed')::int`,
+      })
+      .from(reviewSchedules)
+      .innerJoin(tasks, eq(reviewSchedules.taskId, tasks.id))
+      .innerJoin(categories, eq(tasks.categoryId, categories.id))
+      .where(eq(reviewSchedules.userId, userId))
+      .groupBy(tasks.categoryId, categories.name, categories.colorHex),
+
+    // 7) 졸업 현황
+    db
+      .select({
+        id: tasks.id,
+        categoryId: tasks.categoryId,
+        graduatedAt: tasks.graduatedAt,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.graduated, true))),
+  ]);
+
+  // 스트릭 계산 (단일 쿼리 결과 + JS 연속성 검사)
+  const completedDateSet = buildCompletedDateSet(completedDateRows);
   const currentStreak = calculateCurrentStreak(completedDateSet, todayStr);
 
-  // 히트맵 (날짜 + 카테고리별 breakdown)
-  const heatmapRows = await db
-    .select({
-      date: reviewSchedules.scheduledDate,
-      categoryName: categories.name,
-      colorHex: categories.colorHex,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(reviewSchedules)
-    .innerJoin(tasks, eq(reviewSchedules.taskId, tasks.id))
-    .innerJoin(categories, eq(tasks.categoryId, categories.id))
-    .where(
-      and(
-        eq(reviewSchedules.userId, userId),
-        eq(reviewSchedules.status, "completed"),
-        gte(reviewSchedules.scheduledDate, heatmapStart),
-        lte(reviewSchedules.scheduledDate, heatmapEnd)
-      )
-    )
-    .groupBy(
-      reviewSchedules.scheduledDate,
-      categories.name,
-      categories.colorHex
-    );
-
+  // 히트맵 가공
   type HeatmapDay = {
     date: string;
     count: number;
@@ -120,16 +176,8 @@ export async function GET(request: Request) {
   }
   const heatmap: HeatmapDay[] = Array.from(heatmapMap.values());
 
-  // 사용 가능 연도 목록 (가장 오래된 완료 복습 ~ 현재 연도)
-  const [firstCompleted] = await db
-    .select({ date: sql<string | null>`min(${reviewSchedules.scheduledDate})` })
-    .from(reviewSchedules)
-    .where(
-      and(
-        eq(reviewSchedules.userId, userId),
-        eq(reviewSchedules.status, "completed")
-      )
-    );
+  // 사용 가능 연도 목록
+  const [firstCompleted] = firstCompletedRows;
   const currentYear = new Date().getFullYear();
   const firstYear = firstCompleted?.date
     ? parseInt(firstCompleted.date.slice(0, 4), 10)
@@ -139,36 +187,11 @@ export async function GET(request: Request) {
     availableYears.push(y);
   }
 
-  // 카테고리별 성과
-  const categoryPerf = await db
-    .select({
-      categoryId: tasks.categoryId,
-      categoryName: categories.name,
-      colorHex: categories.colorHex,
-      total: sql<number>`count(${reviewSchedules.id})::int`,
-      completed: sql<number>`count(*) filter (where ${reviewSchedules.status} = 'completed')::int`,
-    })
-    .from(reviewSchedules)
-    .innerJoin(tasks, eq(reviewSchedules.taskId, tasks.id))
-    .innerJoin(categories, eq(tasks.categoryId, categories.id))
-    .where(eq(reviewSchedules.userId, userId))
-    .groupBy(tasks.categoryId, categories.name, categories.colorHex);
-
-  // 졸업 현황
-  const graduatedTasks = await db
-    .select({
-      id: tasks.id,
-      categoryId: tasks.categoryId,
-      graduatedAt: tasks.graduatedAt,
-    })
-    .from(tasks)
-    .where(and(eq(tasks.userId, userId), eq(tasks.graduated, true)));
-
   return NextResponse.json({
     dailyCounts,
     completionRate: {
-      total: weekStats[0]?.total ?? 0,
-      completed: weekStats[0]?.completed ?? 0,
+      total: weekStatsRows[0]?.total ?? 0,
+      completed: weekStatsRows[0]?.completed ?? 0,
     },
     streak: { current: currentStreak },
     heatmap,
