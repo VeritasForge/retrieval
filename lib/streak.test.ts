@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculateCurrentStreak } from "./streak";
+import { calculateCurrentStreak, buildCompletedDateSet } from "./streak";
 
 describe("calculateCurrentStreak", () => {
   // [Happy] 정상 흐름 — 오늘부터 연속 5일 완료
@@ -55,4 +55,36 @@ describe("calculateCurrentStreak", () => {
   // [Error] — pure function이며 외부 IO 부재. 내부에서 사용하는 addDays는 utils의 검증된 함수.
   // 입력 형식 위반은 호출 측 책임 (API 라우트에서 DB가 YYYY-MM-DD 문자열을 보장).
   // CLAUDE.md TDD 규칙의 "외부 호출/IO 부재로 예외 케이스 없음" 예외 적용.
+});
+
+describe("buildCompletedDateSet", () => {
+  // [Happy]
+  it("converts DB rows to Set of date strings", () => {
+    const rows = [{ date: "2026-05-22" }, { date: "2026-05-21" }];
+    expect(buildCompletedDateSet(rows)).toEqual(
+      new Set(["2026-05-22", "2026-05-21"])
+    );
+  });
+
+  // [Boundary] empty input
+  it("returns empty Set for empty rows", () => {
+    expect(buildCompletedDateSet([])).toEqual(new Set());
+  });
+
+  // [Boundary] duplicate dates dedup naturally
+  it("dedups duplicate dates via Set semantics", () => {
+    const rows = [{ date: "2026-05-22" }, { date: "2026-05-22" }];
+    expect(buildCompletedDateSet(rows)).toEqual(new Set(["2026-05-22"]));
+  });
+
+  // [Error] null/empty defensive filter
+  it("filters out null, undefined, and empty string defensively", () => {
+    const rows = [
+      { date: "2026-05-22" },
+      { date: null },
+      { date: undefined },
+      { date: "" },
+    ];
+    expect(buildCompletedDateSet(rows)).toEqual(new Set(["2026-05-22"]));
+  });
 });

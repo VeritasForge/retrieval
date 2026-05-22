@@ -21,3 +21,17 @@ export function calculateCurrentStreak(
   }
   return streak;
 }
+
+/**
+ * DB 조회 결과(rows)에서 YYYY-MM-DD 문자열만 추출하여 Set으로 반환.
+ * null/undefined/빈 문자열은 방어적으로 필터링.
+ */
+export function buildCompletedDateSet(
+  rows: { date: string | null | undefined }[]
+): Set<string> {
+  return new Set(
+    rows
+      .map((r) => r.date)
+      .filter((d): d is string => typeof d === "string" && d.length > 0)
+  );
+}
