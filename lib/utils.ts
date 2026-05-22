@@ -51,3 +51,15 @@ export function isPast(dateStr: string): boolean {
 export function formatDate(dateStr: string): string {
   return KST_DISPLAY_FORMATTER.format(new Date(dateStringToKstMillis(dateStr)));
 }
+
+/**
+ * YYYY-MM-DD 문자열에서 KST 기준 요일을 반환 (0=일요일, 6=토요일).
+ * 서버 TZ에 영향받지 않도록 UTC 산술로 계산.
+ */
+export function getKstDayOfWeek(dateStr: string): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  // KST 정오(12:00 KST = 03:00 UTC)를 기준으로 안전하게 weekday 계산
+  // (자정 부근은 UTC 환산 시 날짜 경계 모호함 회피)
+  const kstNoonUtc = new Date(Date.UTC(y, m - 1, d, 3, 0, 0, 0));
+  return kstNoonUtc.getUTCDay();
+}

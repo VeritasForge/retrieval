@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { today, addDays, daysBetween, isPast, formatDate } from "./utils";
+import { today, addDays, daysBetween, isPast, formatDate, getKstDayOfWeek } from "./utils";
 
 describe("KST timezone utils", () => {
   beforeEach(() => {
@@ -94,6 +94,33 @@ describe("KST timezone utils", () => {
       expect(result).toContain("2026");
       expect(result).toContain("5");
       expect(result).toContain("9");
+    });
+  });
+
+  describe("getKstDayOfWeek()", () => {
+    // [Happy]
+    it("2026-05-22 (금) → 5", () => {
+      expect(getKstDayOfWeek("2026-05-22")).toBe(5);
+    });
+
+    // [Boundary] 일요일
+    it("2026-05-24 (일) → 0", () => {
+      expect(getKstDayOfWeek("2026-05-24")).toBe(0);
+    });
+
+    // [Boundary] 토요일
+    it("2026-05-23 (토) → 6", () => {
+      expect(getKstDayOfWeek("2026-05-23")).toBe(6);
+    });
+
+    // [Boundary] 월 경계
+    it("2026-06-01 (월) → 1", () => {
+      expect(getKstDayOfWeek("2026-06-01")).toBe(1);
+    });
+
+    // [Boundary] 년 경계
+    it("2026-01-01 (목) → 4", () => {
+      expect(getKstDayOfWeek("2026-01-01")).toBe(4);
     });
   });
 });
