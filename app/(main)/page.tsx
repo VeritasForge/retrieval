@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import useSWR, { mutate } from "swr";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSummary } from "@/components/dashboard/dashboard-summary";
 import { TodayReviews } from "@/components/dashboard/today-reviews";
@@ -10,6 +10,7 @@ import { OverduePanel } from "@/components/dashboard/overdue-panel";
 import { AddTaskModal } from "@/components/task/add-task-modal";
 import { EditTaskModal } from "@/components/task/edit-task-modal";
 import { useUiStore } from "@/stores/ui-store";
+import { fetcher } from "@/lib/fetcher";
 import { Plus } from "lucide-react";
 
 type DashboardData = {
@@ -21,33 +22,30 @@ type DashboardData = {
 
 type Category = { id: string; name: string; iconName: string; colorHex: string };
 type Strategy = { id: string; name: string; type: string; intervals: number[] | null };
+type Stats = { streak?: { current: number } };
+
+const REVIEWS_KEY = "/api/reviews";
+const CATEGORIES_KEY = "/api/categories";
+const STRATEGIES_KEY = "/api/strategies";
+const STATISTICS_KEY = "/api/statistics";
 
 export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [strategies, setStrategies] = useState<Strategy[]>([]);
-  const [streak, setStreak] = useState(0);
   const openAddTaskModal = useUiStore((s) => s.openAddTaskModal);
 
-  const fetchData = useCallback(async () => {
-    const [reviewsRes, catsRes, stratsRes, statsRes] = await Promise.all([
-      fetch("/api/reviews"),
-      fetch("/api/categories"),
-      fetch("/api/strategies"),
-      fetch("/api/statistics").catch(() => null),
-    ]);
-    setData(await reviewsRes.json());
-    setCategories(await catsRes.json());
-    setStrategies(await stratsRes.json());
-    if (statsRes && statsRes.ok) {
-      const stats = await statsRes.json();
-      setStreak(stats.streak?.current ?? 0);
-    }
-  }, []);
+  const { data } = useSWR<DashboardData>(REVIEWS_KEY, fetcher);
+  const { data: categories = [] } = useSWR<Category[]>(CATEGORIES_KEY, fetcher);
+  const { data: strategies = [] } = useSWR<Strategy[]>(STRATEGIES_KEY, fetcher);
+  const { data: stats } = useSWR<Stats>(STATISTICS_KEY, fetcher, {
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+  });
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const streak = stats?.streak?.current ?? 0;
+
+  function revalidateReviewsAndStats() {
+    mutate(REVIEWS_KEY);
+    mutate(STATISTICS_KEY);
+  }
 
   async function handleComplete(reviewId: string, rating?: number) {
     await fetch(`/api/reviews/${reviewId}/complete`, {
@@ -55,7 +53,7 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rating }),
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   async function handleAddTask(taskData: {
@@ -69,7 +67,7 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(taskData),
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   async function handleEditTask(taskId: string, data: {
@@ -83,14 +81,14 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   async function handleDeleteTask(taskId: string) {
     await fetch(`/api/tasks/${taskId}`, {
       method: "DELETE",
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   async function handleOverdueContinue(reviewId: string) {
@@ -99,7 +97,7 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   async function handleOverdueReset(reviewId: string) {
@@ -107,7 +105,7 @@ export default function DashboardPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
-    fetchData();
+    revalidateReviewsAndStats();
   }
 
   if (!data) {

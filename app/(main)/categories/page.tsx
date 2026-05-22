@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { fetcher } from "@/lib/fetcher";
 import { Plus, GripVertical, Pencil, Trash2 } from "lucide-react";
 
 type Category = {
@@ -22,22 +24,18 @@ type Category = {
   displayOrder: number;
 };
 
+const CATEGORIES_KEY = "/api/categories";
+
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { data: categories = [], mutate: mutateCategories } = useSWR<Category[]>(
+    CATEGORIES_KEY,
+    fetcher
+  );
   const [editModal, setEditModal] = useState<{
     open: boolean;
     category?: Category;
   }>({ open: false });
   const [form, setForm] = useState({ name: "", iconName: "", colorHex: "" });
-
-  async function fetchCategories() {
-    const res = await fetch("/api/categories");
-    setCategories(await res.json());
-  }
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
 
   function openCreate() {
     setForm({ name: "", iconName: "menu_book", colorHex: "6366F1" });
@@ -64,12 +62,12 @@ export default function CategoriesPage() {
       });
     }
     setEditModal({ open: false });
-    fetchCategories();
+    mutateCategories();
   }
 
   async function handleDelete(id: string) {
     await fetch(`/api/categories/${id}`, { method: "DELETE" });
-    fetchCategories();
+    mutateCategories();
   }
 
   return (

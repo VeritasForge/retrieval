@@ -4,6 +4,7 @@ import { reviewSchedules, tasks, categories } from "@/db/schema";
 import { and, eq, sql, gte, lte } from "drizzle-orm";
 import { getAuthUserId, unauthorized } from "@/lib/auth-utils";
 import { today, addDays } from "@/lib/utils";
+import { calculateCurrentStreak } from "@/lib/streak";
 
 export async function GET(request: Request) {
   const userId = await getAuthUserId();
@@ -57,24 +58,20 @@ export async function GET(request: Request) {
       )
     );
 
-  // 스트릭 계산
-  let currentStreak = 0;
-  let checkDate = todayStr;
-  while (true) {
-    const [result] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(reviewSchedules)
-      .where(
-        and(
-          eq(reviewSchedules.userId, userId),
-          eq(reviewSchedules.status, "completed"),
-          eq(reviewSchedules.scheduledDate, checkDate)
-        )
-      );
-    if (result.count === 0) break;
-    currentStreak++;
-    checkDate = addDays(checkDate, -1);
-  }
+  // 스트릭 계산 — 완료된 모든 날짜를 단일 쿼리로 가져와 JS에서 연속성 검사
+  // (이전: 매일마다 DB 왕복 N+1 쿼리 → 현재: 1회 쿼리)
+  const completedDateRows = await db
+    .select({ date: reviewSchedules.scheduledDate })
+    .from(reviewSchedules)
+    .where(
+      and(
+        eq(reviewSchedules.userId, userId),
+        eq(reviewSchedules.status, "completed")
+      )
+    )
+    .groupBy(reviewSchedules.scheduledDate);
+  const completedDateSet = new Set(completedDateRows.map((r) => r.date));
+  const currentStreak = calculateCurrentStreak(completedDateSet, todayStr);
 
   // 히트맵 (날짜 + 카테고리별 breakdown)
   const heatmapRows = await db

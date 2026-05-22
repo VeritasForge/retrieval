@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { fetcher } from "@/lib/fetcher";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
 type Strategy = {
@@ -22,22 +24,18 @@ type Strategy = {
   isDefault: boolean;
 };
 
+const STRATEGIES_KEY = "/api/strategies";
+
 export default function StrategiesPage() {
-  const [strategies, setStrategies] = useState<Strategy[]>([]);
+  const { data: strategies = [], mutate: mutateStrategies } = useSWR<Strategy[]>(
+    STRATEGIES_KEY,
+    fetcher
+  );
   const [editModal, setEditModal] = useState<{
     open: boolean;
     strategy?: Strategy;
   }>({ open: false });
   const [form, setForm] = useState({ name: "", intervals: "" });
-
-  async function fetchStrategies() {
-    const res = await fetch("/api/strategies");
-    setStrategies(await res.json());
-  }
-
-  useEffect(() => {
-    fetchStrategies();
-  }, []);
 
   function openCreate() {
     setForm({ name: "", intervals: "" });
@@ -74,12 +72,12 @@ export default function StrategiesPage() {
       });
     }
     setEditModal({ open: false });
-    fetchStrategies();
+    mutateStrategies();
   }
 
   async function handleDelete(id: string) {
     await fetch(`/api/strategies/${id}`, { method: "DELETE" });
-    fetchStrategies();
+    mutateStrategies();
   }
 
   return (

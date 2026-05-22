@@ -1,22 +1,11 @@
-"use client";
-
-import { useSession, signOut } from "next-auth/react";
-import { useTheme } from "@wrksz/themes/client";
-import { Button } from "@/components/ui/button";
+import { auth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+import { ThemeSelector } from "./theme-selector";
+import { SignOutButton } from "./sign-out-button";
 
-export default function SettingsPage() {
-  const { data: session } = useSession();
-  const { theme, setTheme } = useTheme();
+export default async function SettingsPage() {
+  const session = await auth();
 
   return (
     <div>
@@ -43,16 +32,7 @@ export default function SettingsPage() {
           <CardTitle className="text-lg">테마</CardTitle>
         </CardHeader>
         <CardContent>
-          <Select value={theme} onValueChange={(v) => v && setTheme(v)}>
-            <SelectTrigger className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">라이트</SelectItem>
-              <SelectItem value="dark">다크</SelectItem>
-              <SelectItem value="system">시스템</SelectItem>
-            </SelectContent>
-          </Select>
+          <ThemeSelector />
         </CardContent>
       </Card>
 
@@ -61,9 +41,7 @@ export default function SettingsPage() {
           <CardTitle className="text-lg">계정</CardTitle>
         </CardHeader>
         <CardContent>
-          <Button variant="destructive" onClick={() => signOut({ callbackUrl: "/login" })}>
-            로그아웃
-          </Button>
+          <SignOutButton />
         </CardContent>
       </Card>
     </div>

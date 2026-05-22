@@ -72,7 +72,7 @@ export function UrlMention({ url }: { url: string }) {
       ) : (
         <LinkIcon className="h-3 w-3" aria-hidden />
       )}
-      <span className="truncate max-w-[20ch]">{label}</span>
+      <span>{label}</span>
     </a>
   );
 }

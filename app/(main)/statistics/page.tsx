@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import useSWR from "swr";
 import Link from "next/link";
 import { DailyReviewsChart } from "@/components/statistics/daily-reviews-chart";
 import { CompletionRate } from "@/components/statistics/completion-rate";
@@ -9,6 +9,7 @@ import { ContributionGraph } from "@/components/statistics/contribution-graph";
 import { CategoryPerformance } from "@/components/statistics/category-performance";
 import { GraduationStatus } from "@/components/statistics/graduation-status";
 import { today } from "@/lib/utils";
+import { fetcher } from "@/lib/fetcher";
 import type { HeatmapDay } from "@/lib/heatmap-grid";
 
 type Stats = {
@@ -27,13 +28,11 @@ type Stats = {
 };
 
 export default function StatisticsPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
-
-  useEffect(() => {
-    fetch("/api/statistics")
-      .then((res) => res.json())
-      .then(setStats);
-  }, []);
+  // 무거운 API이므로 focus 재검증/실패 재시도 비활성화
+  const { data: stats } = useSWR<Stats>("/api/statistics", fetcher, {
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+  });
 
   if (!stats) {
     return <div className="animate-pulse">로딩 중...</div>;
