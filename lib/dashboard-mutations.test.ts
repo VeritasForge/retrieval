@@ -10,6 +10,7 @@ import {
   STATISTICS_KEY,
   CATEGORIES_KEY,
   STRATEGIES_KEY,
+  revalidateReviewsOnly,
   revalidateReviewsAndStats,
 } from "./dashboard-mutations";
 
@@ -26,7 +27,15 @@ describe("dashboard mutation helpers", () => {
     expect(STRATEGIES_KEY).toBe("/api/strategies");
   });
 
-  // [Happy] mutate 호출
+  // [Happy] revalidateReviewsOnly — stats 영향 없는 mutation용
+  it("revalidateReviewsOnly invalidates only REVIEWS_KEY (not STATISTICS_KEY)", () => {
+    revalidateReviewsOnly();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith(REVIEWS_KEY);
+    expect(mutate).not.toHaveBeenCalledWith(STATISTICS_KEY);
+  });
+
+  // [Happy] revalidateReviewsAndStats — stats 영향 있는 mutation용
   it("revalidateReviewsAndStats invalidates both REVIEWS_KEY and STATISTICS_KEY", () => {
     revalidateReviewsAndStats();
     expect(mutate).toHaveBeenCalledTimes(2);

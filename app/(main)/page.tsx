@@ -16,6 +16,7 @@ import {
   CATEGORIES_KEY,
   STRATEGIES_KEY,
   STATISTICS_KEY,
+  revalidateReviewsOnly,
   revalidateReviewsAndStats,
 } from "@/lib/dashboard-mutations";
 import { Plus } from "lucide-react";
@@ -47,6 +48,10 @@ export default function DashboardPage() {
 
   const streak = stats?.streak?.current ?? 0;
 
+  // complete / overdueContinue / delete → stats 영향 (revalidateReviewsAndStats)
+  // add / edit / overdueReset → stats 영향 없음 (revalidateReviewsOnly)
+  // ce-code-review P1 #3 (over-invalidation) 해결.
+
   async function handleComplete(reviewId: string, rating?: number) {
     await fetch(`/api/reviews/${reviewId}/complete`, {
       method: "POST",
@@ -67,7 +72,7 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(taskData),
     });
-    revalidateReviewsAndStats();
+    revalidateReviewsOnly();
   }
 
   async function handleEditTask(taskId: string, data: {
@@ -81,7 +86,7 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    revalidateReviewsAndStats();
+    revalidateReviewsOnly();
   }
 
   async function handleDeleteTask(taskId: string) {
@@ -105,7 +110,7 @@ export default function DashboardPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
-    revalidateReviewsAndStats();
+    revalidateReviewsOnly();
   }
 
   if (reviewsError) {
