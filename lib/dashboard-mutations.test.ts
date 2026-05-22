@@ -33,4 +33,7 @@ describe("dashboard mutation helpers", () => {
     expect(mutate).toHaveBeenCalledWith(REVIEWS_KEY);
     expect(mutate).toHaveBeenCalledWith(STATISTICS_KEY);
   });
+
+  // [Boundary] / [Error] — 순수 상수 모듈 + SWR mutate 단순 래퍼. 외부 IO/분기 없음.
+  // CLAUDE.md TDD 규칙의 "외부 호출/IO 부재로 예외 케이스 없음" 예외 적용.
 });
