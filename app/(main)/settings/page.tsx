@@ -4,6 +4,8 @@ import { Label } from "@/components/ui/label";
 import { ThemeSelector } from "./theme-selector";
 import { SignOutButton } from "./sign-out-button";
 
+// 인증 보호: proxy.ts middleware가 비로그인 시 /login으로 redirect.
+// session이 null인 경우는 middleware 매처가 변경된 비정상 상태 — '-' fallback 안전.
 export default async function SettingsPage() {
   const session = await auth();
 
