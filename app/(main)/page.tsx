@@ -34,9 +34,9 @@ type Stats = { streak?: { current: number } };
 export default function DashboardPage() {
   const openAddTaskModal = useUiStore((s) => s.openAddTaskModal);
 
-  const { data } = useSWR<DashboardData>(REVIEWS_KEY, fetcher);
-  const { data: categories = [] } = useSWR<Category[]>(CATEGORIES_KEY, fetcher);
-  const { data: strategies = [] } = useSWR<Strategy[]>(STRATEGIES_KEY, fetcher);
+  const { data, error: reviewsError } = useSWR<DashboardData>(REVIEWS_KEY, fetcher);
+  const { data: categories = [], error: categoriesError } = useSWR<Category[]>(CATEGORIES_KEY, fetcher);
+  const { data: strategies = [], error: strategiesError } = useSWR<Strategy[]>(STRATEGIES_KEY, fetcher);
   const { data: stats } = useSWR<Stats>(STATISTICS_KEY, fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
@@ -103,6 +103,14 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
     });
     revalidateReviewsAndStats();
+  }
+
+  if (reviewsError || categoriesError || strategiesError) {
+    return (
+      <div className="text-destructive p-4">
+        데이터를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+      </div>
+    );
   }
 
   if (!data) {

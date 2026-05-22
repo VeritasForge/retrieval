@@ -27,7 +27,7 @@ type Category = {
 const CATEGORIES_KEY = "/api/categories";
 
 export default function CategoriesPage() {
-  const { data: categories = [], mutate: mutateCategories } = useSWR<Category[]>(
+  const { data: categories = [], error, mutate: mutateCategories } = useSWR<Category[]>(
     CATEGORIES_KEY,
     fetcher
   );
@@ -68,6 +68,14 @@ export default function CategoriesPage() {
   async function handleDelete(id: string) {
     await fetch(`/api/categories/${id}`, { method: "DELETE" });
     mutateCategories();
+  }
+
+  if (error) {
+    return (
+      <div className="text-destructive p-4">
+        카테고리를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+      </div>
+    );
   }
 
   return (

@@ -27,7 +27,7 @@ type Strategy = {
 const STRATEGIES_KEY = "/api/strategies";
 
 export default function StrategiesPage() {
-  const { data: strategies = [], mutate: mutateStrategies } = useSWR<Strategy[]>(
+  const { data: strategies = [], error, mutate: mutateStrategies } = useSWR<Strategy[]>(
     STRATEGIES_KEY,
     fetcher
   );
@@ -78,6 +78,14 @@ export default function StrategiesPage() {
   async function handleDelete(id: string) {
     await fetch(`/api/strategies/${id}`, { method: "DELETE" });
     mutateStrategies();
+  }
+
+  if (error) {
+    return (
+      <div className="text-destructive p-4">
+        전략을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+      </div>
+    );
   }
 
   return (

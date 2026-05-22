@@ -29,10 +29,18 @@ type Stats = {
 
 export default function StatisticsPage() {
   // 무거운 API이므로 focus 재검증/실패 재시도 비활성화
-  const { data: stats } = useSWR<Stats>("/api/statistics", fetcher, {
+  const { data: stats, error } = useSWR<Stats>("/api/statistics", fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   });
+
+  if (error) {
+    return (
+      <div className="text-destructive p-4">
+        통계를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+      </div>
+    );
+  }
 
   if (!stats) {
     return <div className="animate-pulse">로딩 중...</div>;
