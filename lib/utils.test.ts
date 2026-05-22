@@ -122,5 +122,9 @@ describe("KST timezone utils", () => {
     it("2026-01-01 (목) → 4", () => {
       expect(getKstDayOfWeek("2026-01-01")).toBe(4);
     });
+
+    // [Error] — pure function이며 외부 IO 부재. 산술 함수로 invalid 입력은
+    // 호출 측 책임 (statistics 라우트에서 today() 결과만 전달, 형식 보장).
+    // CLAUDE.md TDD 규칙의 "외부 호출/IO 부재로 예외 케이스 없음" 예외 적용.
   });
 });
