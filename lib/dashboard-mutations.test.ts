@@ -11,7 +11,7 @@ import {
   CATEGORIES_KEY,
   STRATEGIES_KEY,
   revalidateReviewsAndStats,
-} from "./use-dashboard-mutations";
+} from "./dashboard-mutations";
 
 describe("dashboard mutation helpers", () => {
   beforeEach(() => {

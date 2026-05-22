@@ -17,7 +17,7 @@ import {
   STRATEGIES_KEY,
   STATISTICS_KEY,
   revalidateReviewsAndStats,
-} from "@/lib/use-dashboard-mutations";
+} from "@/lib/dashboard-mutations";
 import { Plus } from "lucide-react";
 
 type DashboardData = {
