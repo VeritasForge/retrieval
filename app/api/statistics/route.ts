@@ -14,6 +14,8 @@ export async function GET(request: Request) {
   const yearParam = searchParams.get("year");
   const todayStr = today();
   const twoWeeksAgo = addDays(todayStr, -14);
+  // 400일을 초과하는 연속 streak는 truncate됨 (의도적 상한 — unbounded query 회귀 방지).
+  // 1년 이상 매일 복습한 비현실적 케이스만 영향받으며, 실제 streak는 그대로 늘어남.
   const STREAK_LOOKBACK_DAYS = 400;
   const streakLookbackStart = addDays(todayStr, -STREAK_LOOKBACK_DAYS);
 
