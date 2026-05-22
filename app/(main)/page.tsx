@@ -1,6 +1,6 @@
 "use client";
 
-import useSWR, { mutate } from "swr";
+import useSWR from "swr";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSummary } from "@/components/dashboard/dashboard-summary";
 import { TodayReviews } from "@/components/dashboard/today-reviews";
@@ -11,6 +11,13 @@ import { AddTaskModal } from "@/components/task/add-task-modal";
 import { EditTaskModal } from "@/components/task/edit-task-modal";
 import { useUiStore } from "@/stores/ui-store";
 import { fetcher } from "@/lib/fetcher";
+import {
+  REVIEWS_KEY,
+  CATEGORIES_KEY,
+  STRATEGIES_KEY,
+  STATISTICS_KEY,
+  revalidateReviewsAndStats,
+} from "@/lib/use-dashboard-mutations";
 import { Plus } from "lucide-react";
 
 type DashboardData = {
@@ -24,11 +31,6 @@ type Category = { id: string; name: string; iconName: string; colorHex: string }
 type Strategy = { id: string; name: string; type: string; intervals: number[] | null };
 type Stats = { streak?: { current: number } };
 
-const REVIEWS_KEY = "/api/reviews";
-const CATEGORIES_KEY = "/api/categories";
-const STRATEGIES_KEY = "/api/strategies";
-const STATISTICS_KEY = "/api/statistics";
-
 export default function DashboardPage() {
   const openAddTaskModal = useUiStore((s) => s.openAddTaskModal);
 
@@ -41,11 +43,6 @@ export default function DashboardPage() {
   });
 
   const streak = stats?.streak?.current ?? 0;
-
-  function revalidateReviewsAndStats() {
-    mutate(REVIEWS_KEY);
-    mutate(STATISTICS_KEY);
-  }
 
   async function handleComplete(reviewId: string, rating?: number) {
     await fetch(`/api/reviews/${reviewId}/complete`, {
