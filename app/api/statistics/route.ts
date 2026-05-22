@@ -14,8 +14,11 @@ export async function GET(request: Request) {
   const yearParam = searchParams.get("year");
   const todayStr = today();
   const twoWeeksAgo = addDays(todayStr, -14);
-  // 400일을 초과하는 연속 streak는 truncate됨 (의도적 상한 — unbounded query 회귀 방지).
-  // 1년 이상 매일 복습한 비현실적 케이스만 영향받으며, 실제 streak는 그대로 늘어남.
+  // streak 계산은 최대 400일 lookback (unbounded query 회귀 방지를 위한 의도적 상한).
+  // 동작: 401일째 데이터가 SQL `gte`로 필터링되어 Set에 미포함 → calculateCurrentStreak가
+  // cursor 401일째에서 멈춤 → 표시 streak는 400으로 cap. 즉 사용자가 401일+ 연속이어도
+  // UI는 400으로 멈춤. 1년+ 연속 사용자가 발생하면 상한을 늘리거나 SQL window function으로
+  // 재구현 필요. (현재는 1년 이상 연속이 비현실적이라 P3 trade-off로 수용)
   const STREAK_LOOKBACK_DAYS = 400;
   const streakLookbackStart = addDays(todayStr, -STREAK_LOOKBACK_DAYS);
 
