@@ -34,9 +34,12 @@ type Stats = { streak?: { current: number } };
 export default function DashboardPage() {
   const openAddTaskModal = useUiStore((s) => s.openAddTaskModal);
 
+  // reviews는 load-bearing — 실패 시 dashboard 사용 불가.
+  // categories/strategies는 modal에서만 필요 — 실패해도 빈 배열 fallback으로 review 표시는 유지.
+  // stats는 decorative (streak 표시) — 실패 시 streak=0 fallback으로 silent degrade.
   const { data, error: reviewsError } = useSWR<DashboardData>(REVIEWS_KEY, fetcher);
-  const { data: categories = [], error: categoriesError } = useSWR<Category[]>(CATEGORIES_KEY, fetcher);
-  const { data: strategies = [], error: strategiesError } = useSWR<Strategy[]>(STRATEGIES_KEY, fetcher);
+  const { data: categories = [] } = useSWR<Category[]>(CATEGORIES_KEY, fetcher);
+  const { data: strategies = [] } = useSWR<Strategy[]>(STRATEGIES_KEY, fetcher);
   const { data: stats } = useSWR<Stats>(STATISTICS_KEY, fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
@@ -105,10 +108,10 @@ export default function DashboardPage() {
     revalidateReviewsAndStats();
   }
 
-  if (reviewsError || categoriesError || strategiesError) {
+  if (reviewsError) {
     return (
       <div className="text-destructive p-4">
-        데이터를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+        복습 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
       </div>
     );
   }
