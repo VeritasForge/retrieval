@@ -7,6 +7,7 @@
  * 실행: npx tsx db/seed-defaults.ts
  */
 
+import { pathToFileURL } from "node:url";
 import { db } from "./index";
 import { categories, strategies } from "./schema";
 import { eq } from "drizzle-orm";
@@ -67,7 +68,9 @@ async function main() {
 // 실행되어 프로세스를 죽인다. import.meta.url(이 모듈 경로)과 process.argv[1](실행
 // 엔트리 경로)을 비교해, 엔트리로 실행된 경우에만 main을 호출한다. import 시엔 둘이
 // 달라 실행되지 않으므로 라이브러리(seedDefaultsForUser)로 안전하게 쓸 수 있다.
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL로 argv[1]을 file URL로 변환해 비교 — 경로에 공백/특수문자가 있어도
+// percent-encoding이 import.meta.url과 일관되게 일치한다(수동 `file://` 결합은 불일치 위험).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);

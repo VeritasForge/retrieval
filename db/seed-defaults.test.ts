@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { makeTestDb, type TestDb } from "@/test/db";
 import { users, categories, strategies } from "@/db/schema";
@@ -155,7 +156,8 @@ describe("seedDefaultsForUser", () => {
 // 가드를 true로 만든 뒤 모듈을 fresh import하여 main()을 실제로 돌린다. main()은
 // process.exit를 호출하므로 spy로 가로채 테스트 러너가 죽지 않게 한다.
 describe("CLI 엔트리 — main() + 실행 가드", () => {
-  const MODULE_PATH = "/Users/cjynim/lab/retrieval/db/seed-defaults.ts";
+  // 하드코딩 절대경로 대신 이 테스트 파일 기준으로 동적 해석 (CI/타 머신 이식성, test/db.ts 패턴 동일).
+  const MODULE_PATH = fileURLToPath(new URL("./seed-defaults.ts", import.meta.url));
   let savedArgv1: string | undefined;
   let exitSpy: ReturnType<typeof vi.spyOn>;
 
@@ -170,8 +172,11 @@ describe("CLI 엔트리 — main() + 실행 가드", () => {
   });
 
   afterEach(() => {
+    // argv[1]을 무조건 원상복구. 원래 undefined였다면 추가한 슬롯을 제거(splice)해 누수 방지.
     if (savedArgv1 !== undefined) {
       process.argv[1] = savedArgv1;
+    } else {
+      process.argv.splice(1, 1);
     }
     exitSpy.mockRestore();
     vi.resetModules();
@@ -215,5 +220,19 @@ describe("CLI 엔트리 — main() + 실행 가드", () => {
     await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1), {
       timeout: 5000,
     });
+  });
+
+  // [Boundary] 가드 false (argv[1] != 모듈 경로) → main() 미실행 → process.exit 미호출
+  // 일반 라이브러리 import 경로를 핀다운: 엔트리로 실행되지 않으면 모듈 부수효과(main)가 없어야 한다.
+  it("[Boundary] 가드 false (다른 argv[1]) → main 미실행 (exit 미호출)", async () => {
+    // 모듈 경로와 다른 값으로 두어 가드를 false로 만든다.
+    process.argv[1] = "/some/other/entry.js";
+    vi.resetModules();
+
+    await import("./seed-defaults");
+    // import는 동기 평가 완료. main()이 호출됐다면 비동기로 exit가 잡혔을 것이므로
+    // 마이크로/매크로태스크가 비워질 때까지 잠시 양보한 뒤 exit 미호출을 확인한다.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
   });
 });
