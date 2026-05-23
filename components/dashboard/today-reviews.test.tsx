@@ -63,7 +63,10 @@ describe("TodayReviews", () => {
     expect(cards).toHaveLength(2);
     expect(cards[0].getAttribute("data-mode")).toBe("today");
     expect(screen.getByText("알고리즘")).toBeTruthy();
-    expect(screen.getByTestId("section").getAttribute("data-count")).toBe("2");
+    const section = screen.getByTestId("section");
+    expect(section.getAttribute("data-count")).toBe("2");
+    // CollapsibleSection title prop 검증 ("오늘 복습할 것")
+    expect(section.getAttribute("data-title")).toBe("오늘 복습할 것");
   });
 
   // [Boundary] 빈 배열 → 빈 상태 메시지 + TaskCard 없음

@@ -79,7 +79,10 @@ describe("OverduePanel", () => {
     expect(card.getAttribute("data-mode")).toBe("overdue");
     // 2026-05-10 → 2026-05-15 = 5일
     expect(card.getAttribute("data-late")).toBe("5");
-    expect(screen.getByTestId("section").getAttribute("data-count")).toBe("1");
+    const section = screen.getByTestId("section");
+    expect(section.getAttribute("data-count")).toBe("1");
+    // CollapsibleSection title prop 검증 ("밀린 복습")
+    expect(section.getAttribute("data-title")).toBe("밀린 복습");
   });
 
   // [Boundary] iconName falsy → "book" fallback

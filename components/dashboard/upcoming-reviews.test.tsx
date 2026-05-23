@@ -90,6 +90,14 @@ describe("UpcomingReviews", () => {
     expect(screen.queryByText("내일")).toBeNull();
   });
 
+  // [Boundary] days===0 (scheduledDate === today) → '0일 후' 라벨 ('내일' 아님)
+  // days===1만 "내일"이고, 0은 `${days}일 후` 분기 → "0일 후".
+  it("[Boundary] days===0 (scheduledDate=today) — '0일 후' 라벨 ('내일' 아님)", () => {
+    render(<UpcomingReviews reviews={[makeItem("r1", "2026-05-15")]} onDelete={vi.fn()} />);
+    expect(screen.getByText("0일 후")).toBeTruthy();
+    expect(screen.queryByText("내일")).toBeNull();
+  });
+
   // [Boundary] 빈 배열 → null 렌더 (early return)
   it("[Boundary] reviews 비었으면 null 렌더", () => {
     const { container } = render(<UpcomingReviews reviews={[]} onDelete={vi.fn()} />);

@@ -38,7 +38,10 @@ vi.mock("recharts", () => ({
     formatter: (v: unknown, n: unknown, p: { payload: unknown }) => unknown;
     labelFormatter: (l: unknown) => unknown;
   }) => {
-    // formatter/labelFormatter를 실제 호출해 분기 커버 + 결과를 노출
+    // formatter/labelFormatter를 실제 호출해 분기 커버 + 결과를 노출.
+    // recharts는 formatter의 3번째 인자로 payload 객체를 넘기고, 그 안의 .payload가
+    // 원본 데이터 항목(item)이다. 컴포넌트가 payload.payload를 tooltipFormatter의
+    // 2번째 인자(item: T)로 올바르게 forward하는지 검증하기 위해 item 식별 필드를 심는다.
     const formatted = props.formatter(42, "value", {
       payload: { label: "X", value: 42, colorHex: "abc" },
     });
@@ -105,6 +108,24 @@ describe("BaseBarChart", () => {
   it("[Happy] tooltipFormatter 지정 시 포맷된 값 사용", () => {
     render(<BaseBarChart data={data} tooltipFormatter={(v) => `${v}%`} />);
     expect(screen.getByTestId("tooltip").textContent).toBe("42%");
+  });
+
+  // [Happy] tooltipFormatter의 2번째 인자(item) — payload.payload가 그대로 forward되는지 검증.
+  // recharts Tooltip이 넘긴 payload.payload({ ..., colorHex: "abc" })가 item으로 들어와야 한다.
+  it("[Happy] tooltipFormatter 2번째 인자로 payload.payload(item) forward", () => {
+    let receivedItem: Item | undefined;
+    render(
+      <BaseBarChart
+        data={data}
+        tooltipFormatter={(v, item) => {
+          receivedItem = item;
+          // item 필드(colorHex)를 읽어 결과에 반영 → 실제 forward 검증
+          return `${v}#${item.colorHex}`;
+        }}
+      />
+    );
+    expect(screen.getByTestId("tooltip").textContent).toBe("42#abc");
+    expect(receivedItem).toEqual({ label: "X", value: 42, colorHex: "abc" });
   });
 
   // [Boundary] tooltipFormatter 미지정 → raw value 반환 (else 분기)

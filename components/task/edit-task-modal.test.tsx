@@ -194,12 +194,28 @@ describe("EditTaskModal", () => {
   });
 
   // [Boundary] Dialog Escape → onOpenChange(false) → closeEditTaskModal (open 분기)
+  //
+  // jsdom 동작 확인(probe): base-ui Dialog는 jsdom에서도 전역 keydown 리스너로 Escape를
+  // 받아 onOpenChange(false)를 실제로 호출한다 → closeEditTaskModal spy 호출됨(vacuous 아님).
+  // 다만 open이 store(editTaskTarget !== null)로 controlled이고 mock store는 갱신되지
+  // 않으므로, Escape 직후 같은 렌더에서는 다이얼로그가 닫히지 않는다(제목 텍스트 잔존).
+  // → 실제 닫힘은 editTaskTarget이 null이 되어 re-render될 때 일어난다. 이 controlled-open
+  //   계약을 fallback으로 검증한다(target=null → 제목 사라짐).
   it("[Boundary] Escape 키 → onOpenChange로 closeEditTaskModal 호출", () => {
-    render(
+    const { rerender } = render(
       <EditTaskModal categories={categories} strategies={strategies} onEdit={vi.fn()} onDelete={vi.fn()} />
     );
+    expect(screen.getByText("학습 수정")).toBeTruthy();
+
     fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
     expect(storeState.closeEditTaskModal).toHaveBeenCalled();
+
+    // fallback: closeEditTaskModal이 editTaskTarget을 null로 만든다는 계약을 모사 → 실제 닫힘 확인
+    storeState.editTaskTarget = null;
+    rerender(
+      <EditTaskModal categories={categories} strategies={strategies} onEdit={vi.fn()} onDelete={vi.fn()} />
+    );
+    expect(screen.queryByText("학습 수정")).toBeNull();
   });
 
   // [Error/Boundary] editTaskTarget=null → 다이얼로그 닫힘 (open=false)

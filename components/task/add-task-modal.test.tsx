@@ -202,26 +202,45 @@ describe("AddTaskModal", () => {
   });
 
 
-  // [Boundary] onValueChange(null) → "" fallback (?? 분기) → 선택 해제 후 제출 무시
-  it("[Boundary] Select deselect(null) → categoryId='' → 제출 early return (?? 분기)", () => {
+  // [Boundary] onValueChange(null) → "" fallback (?? 분기) → 그래도 default로 제출 성공
+  // (early return 아님: categoryId state는 ""지만 effectiveCategoryId = "" || defaultCategoryId)
+  it("[Boundary] Select deselect(null) → categoryId='' → defaultCategoryId fallback으로 제출 성공", () => {
     const onAdd = vi.fn();
     render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
     // 카테고리 select의 clear 버튼 → onValueChange(null) → setCategoryId("")
     const clears = document.querySelectorAll("[data-clear]");
-    fireEvent.click(clears[0]); // 카테고리 deselect → onValueChange(null)
-    fireEvent.click(clears[1]); // 전략 deselect → onValueChange(null)
+    fireEvent.click(clears[0]); // 카테고리 deselect → onValueChange(null) → categoryId=""
+    fireEvent.click(clears[1]); // 전략 deselect → onValueChange(null) → strategyId=""
     fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
     fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
-    // effectiveCategoryId = "" || default = default 이므로 여전히 제출됨? →
-    // categoryId state는 ""지만 effectiveCategoryId = "" || defaultCategoryId = "c1"
-    // 따라서 onAdd는 호출됨 (default fallback). ?? "" 분기 자체는 실행됨.
-    expect(onAdd).toHaveBeenCalled();
+    // categoryId/strategyId는 ""지만 effective* = "" || default* 로 채워진다 →
+    // !effective* validation을 통과해 onAdd가 default id로 호출됨 (early return 아님).
+    // ?? "" 분기(onValueChange(null))는 setCategoryId/setStrategyId 호출로 실행됨.
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: "c1", strategyId: "s1", title: "t" })
+    );
   });
 
   // [Boundary] Dialog Escape → onOpenChange(false) → closeAddTaskModal (open 분기)
+  //
+  // jsdom 동작 확인(probe): base-ui Dialog는 jsdom에서도 전역 keydown 리스너로 Escape를
+  // 받아 onOpenChange(false)를 실제로 호출한다 → closeAddTaskModal spy 호출됨(vacuous 아님).
+  // 다만 open이 store(addTaskModalOpen)로 controlled이고 mock store는 갱신되지 않으므로,
+  // Escape 직후 같은 렌더에서는 다이얼로그가 닫히지 않는다(제목 텍스트 잔존).
+  // → 실제 닫힘은 store가 false로 바뀌어 re-render될 때 일어난다. 이 controlled-open
+  //   계약을 fallback으로 검증한다(store=false → 제목 사라짐).
   it("[Boundary] Escape 키 → onOpenChange로 closeAddTaskModal 호출", () => {
-    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    const { rerender } = render(
+      <AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />
+    );
+    expect(screen.getByText("새 학습 추가")).toBeTruthy();
+
     fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
     expect(storeState.closeAddTaskModal).toHaveBeenCalled();
+
+    // fallback: closeAddTaskModal이 store를 false로 만든다는 계약을 모사 → 실제 닫힘 확인
+    storeState.addTaskModalOpen = false;
+    rerender(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    expect(screen.queryByText("새 학습 추가")).toBeNull();
   });
 });

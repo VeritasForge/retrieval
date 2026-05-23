@@ -2,11 +2,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@/test/render";
 
-// lib/utils의 today/formatDate를 mock — 고정 날짜로 결정론적 렌더 검증.
-vi.mock("@/lib/utils", () => ({
-  today: () => "2026-05-15",
-  formatDate: (d: string) => `포맷:${d}`,
-}));
+// lib/utils의 today/formatDate만 override — 고정 날짜로 결정론적 렌더 검증.
+// whole-module mock은 cn 등 다른 export를 드롭해 fragile하므로(다른 UI가 cn 의존),
+// importOriginal 스프레드로 나머지 export는 원본 보존.
+vi.mock("@/lib/utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/utils")>();
+  return { ...actual, today: () => "2026-05-15", formatDate: (d: string) => `포맷:${d}` };
+});
 
 import { DashboardHeader } from "./dashboard-header";
 

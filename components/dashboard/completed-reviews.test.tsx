@@ -60,7 +60,10 @@ describe("CompletedReviews", () => {
     const cards = screen.getAllByTestId("task-card");
     expect(cards).toHaveLength(2);
     expect(cards[0].getAttribute("data-mode")).toBe("completed");
-    expect(screen.getByTestId("section").getAttribute("data-count")).toBe("2");
+    const section = screen.getByTestId("section");
+    expect(section.getAttribute("data-count")).toBe("2");
+    // CollapsibleSection title prop 검증 ("완료")
+    expect(section.getAttribute("data-title")).toBe("완료");
   });
 
   // [Boundary] iconName 빈 문자열/falsy → "book" fallback (?? 분기)
