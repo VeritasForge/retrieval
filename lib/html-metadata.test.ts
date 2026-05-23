@@ -65,4 +65,12 @@ describe("parseHtmlMetadata", () => {
     const html = `<html><head><title>Generic</title><meta property="og:title" /></head></html>`;
     expect(parseHtmlMetadata(html, baseUrl).title).toBe("Generic");
   });
+
+  // [Error] baseUrl이 파싱 불가 → new URL() throw → catch에서 faviconUrl null
+  it("[Error] baseUrl이 잘못되면 favicon URL 구성 실패 → faviconUrl null", () => {
+    const html = `<html><head><title>Foo</title><link rel="icon" href="/icon.png" /></head></html>`;
+    const result = parseHtmlMetadata(html, "not a valid base url");
+    expect(result.title).toBe("Foo");
+    expect(result.faviconUrl).toBeNull();
+  });
 });

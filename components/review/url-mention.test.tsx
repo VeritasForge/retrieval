@@ -81,6 +81,41 @@ describe("UrlMention", () => {
     await waitFor(() => expect(screen.getByText("example.com")).toBeTruthy());
   });
 
+  // [Error] url prop이 파싱 불가 → getHost catch → 원본 url을 fallback label로 사용
+  it("[Error] 파싱 불가 url → getHost catch에서 원본 url 반환 (로딩 중 label)", () => {
+    // fetch pending 상태 + 잘못된 url → data 없음 → fallbackHost = getHost(url) = 원본
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    renderWithFreshCache(<UrlMention url="not a url" />);
+    expect(screen.getByText("not a url")).toBeTruthy();
+  });
+
+  // [Error] res.ok=false (HTTP 500 등) → fetcher가 throw → SWR error → host fallback
+  it("[Error] res.ok=false → fetcher throw → host fallback", async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
+    renderWithFreshCache(<UrlMention url="https://example.com/foo" />);
+    await waitFor(() => expect(screen.getByText("example.com")).toBeTruthy());
+    // 에러 상태이므로 favicon/iconKey 없이 LinkIcon만
+    expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+  });
+
+  // [Boundary] data 도착 + favicon 없음 + registry에 없는 iconKey → ICON_REGISTRY[key] ?? null → LinkIcon
+  it("[Boundary] registry에 없는 iconKey → ?? null 폴백으로 LinkIcon", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        title: "Foo",
+        faviconUrl: null,
+        host: "example.com",
+        iconKey: "unknown-icon-key", // 런타임에 도착할 수 있는 미등록 키 (registry 미스 → ?? null)
+      }),
+    });
+    renderWithFreshCache(<UrlMention url="https://example.com/foo" />);
+    await waitFor(() => expect(screen.getByText("Foo")).toBeTruthy());
+    // 미등록 키 → IconComponent null → url-mention-icon 미렌더 (LinkIcon)
+    expect(screen.queryByTestId("url-mention-icon")).toBeNull();
+    expect(screen.queryByRole("img", { hidden: true })).toBeNull();
+  });
+
   // T5: iconKey 폴백 통합 테스트
   it("[Happy] favicon 있음 + iconKey 있음 → favicon 우선 (iconKey 무시)", async () => {
     fetchMock.mockResolvedValue({

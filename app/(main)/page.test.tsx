@@ -32,13 +32,21 @@ vi.mock("@/components/dashboard/dashboard-summary", () => ({
   ),
 }));
 vi.mock("@/components/dashboard/today-reviews", () => ({
-  TodayReviews: ({ onComplete }: { onComplete: (id: string) => void }) => (
-    <button
-      data-testid="complete-btn"
-      onClick={() => onComplete("review-1")}
-    >
-      complete
-    </button>
+  TodayReviews: ({
+    onComplete,
+    onDelete,
+  }: {
+    onComplete: (id: string, rating?: number) => void;
+    onDelete: (taskId: string) => void;
+  }) => (
+    <>
+      <button data-testid="complete-btn" onClick={() => onComplete("review-1")}>
+        complete
+      </button>
+      <button data-testid="delete-btn" onClick={() => onDelete("task-1")}>
+        delete
+      </button>
+    </>
   ),
 }));
 vi.mock("@/components/dashboard/completed-reviews", () => ({
@@ -48,13 +56,67 @@ vi.mock("@/components/dashboard/upcoming-reviews", () => ({
   UpcomingReviews: () => <div data-testid="upcoming" />,
 }));
 vi.mock("@/components/dashboard/overdue-panel", () => ({
-  OverduePanel: () => <div data-testid="overdue" />,
+  OverduePanel: ({
+    onContinue,
+    onReset,
+  }: {
+    onContinue: (id: string) => void;
+    onReset: (id: string) => void;
+  }) => (
+    <>
+      <button data-testid="overdue-continue-btn" onClick={() => onContinue("review-2")}>
+        continue
+      </button>
+      <button data-testid="overdue-reset-btn" onClick={() => onReset("review-3")}>
+        reset
+      </button>
+    </>
+  ),
 }));
 vi.mock("@/components/task/add-task-modal", () => ({
-  AddTaskModal: () => <div data-testid="add-modal" />,
+  AddTaskModal: ({
+    onAdd,
+  }: {
+    onAdd: (data: {
+      categoryId: string;
+      strategyId: string;
+      studyDate: string;
+      title: string;
+    }) => void;
+  }) => (
+    <button
+      data-testid="add-btn"
+      onClick={() =>
+        onAdd({ categoryId: "c1", strategyId: "s1", studyDate: "2026-05-15", title: "새 작업" })
+      }
+    >
+      add
+    </button>
+  ),
 }));
 vi.mock("@/components/task/edit-task-modal", () => ({
-  EditTaskModal: () => <div data-testid="edit-modal" />,
+  EditTaskModal: ({
+    onEdit,
+  }: {
+    onEdit: (
+      taskId: string,
+      data: { categoryId: string; strategyId: string; studyDate: string; title: string }
+    ) => void;
+  }) => (
+    <button
+      data-testid="edit-btn"
+      onClick={() =>
+        onEdit("task-9", {
+          categoryId: "c2",
+          strategyId: "s2",
+          studyDate: "2026-05-16",
+          title: "수정된 작업",
+        })
+      }
+    >
+      edit
+    </button>
+  ),
 }));
 
 import DashboardPage from "./page";
@@ -77,28 +139,33 @@ function mockUseSWRFor(overrides: {
   strategies?: { data?: unknown; error?: unknown };
   statistics?: { data?: unknown; error?: unknown };
 } = {}) {
+  // override에 `data` 키가 명시되면(undefined여도) 그 값을 사용, 없으면 default.
+  // → "data: undefined" 로딩/누락 분기를 default와 구분해 강제할 수 있음.
+  const pick = (o: { data?: unknown } | undefined, fallback: unknown) =>
+    o && "data" in o ? o.data : fallback;
+
   useSWRSpy.mockImplementation((key: string) => {
     if (key === REVIEWS_KEY) {
       return {
-        data: overrides.reviews?.data ?? baseReviewsResponse,
+        data: pick(overrides.reviews, baseReviewsResponse),
         error: overrides.reviews?.error,
       };
     }
     if (key === "/api/categories") {
       return {
-        data: overrides.categories?.data ?? [],
+        data: pick(overrides.categories, []),
         error: overrides.categories?.error,
       };
     }
     if (key === "/api/strategies") {
       return {
-        data: overrides.strategies?.data ?? [],
+        data: pick(overrides.strategies, []),
         error: overrides.strategies?.error,
       };
     }
     if (key === STATISTICS_KEY) {
       return {
-        data: overrides.statistics?.data ?? { streak: { current: 5 } },
+        data: pick(overrides.statistics, { streak: { current: 5 } }),
         error: overrides.statistics?.error,
       };
     }
@@ -160,5 +227,106 @@ describe("DashboardPage", () => {
     expect(
       screen.queryByText(/복습 데이터를 불러오지 못했습니다/)
     ).toBeNull();
+  });
+
+  // [Boundary] reviews data가 아직 undefined(에러도 없음) → 로딩 분기 렌더
+  it("renders loading state when reviews data is undefined and no error", () => {
+    mockUseSWRFor({
+      reviews: { data: undefined, error: undefined },
+    });
+    render(<DashboardPage />);
+    expect(screen.getByText(/로딩 중/)).toBeTruthy();
+    // 로딩 중에는 dashboard 본문(header) 미렌더
+    expect(screen.queryByTestId("header")).toBeNull();
+  });
+
+  // [Happy] handleAddTask → POST /api/tasks + revalidateReviewsOnly (REVIEWS만, STATS 제외)
+  it("handleAddTask: POSTs /api/tasks and invalidates REVIEWS_KEY only", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("add-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/tasks",
+        expect.objectContaining({ method: "POST" })
+      );
+      expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
+    });
+    // add는 stats 영향 없음 → STATISTICS_KEY는 invalidate 안 함
+    expect(mutateSpy).not.toHaveBeenCalledWith(STATISTICS_KEY);
+  });
+
+  // [Happy] handleEditTask → PATCH /api/tasks/:id + revalidateReviewsOnly
+  it("handleEditTask: PATCHes /api/tasks/:id and invalidates REVIEWS_KEY only", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("edit-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/tasks/task-9",
+        expect.objectContaining({ method: "PATCH" })
+      );
+      expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
+    });
+    expect(mutateSpy).not.toHaveBeenCalledWith(STATISTICS_KEY);
+  });
+
+  // [Happy] handleDeleteTask → DELETE /api/tasks/:id + revalidateReviewsAndStats
+  it("handleDeleteTask: DELETEs /api/tasks/:id and invalidates REVIEWS_KEY + STATISTICS_KEY", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("delete-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/tasks/task-1",
+        expect.objectContaining({ method: "DELETE" })
+      );
+      expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
+      expect(mutateSpy).toHaveBeenCalledWith(STATISTICS_KEY);
+    });
+  });
+
+  // [Happy] handleOverdueContinue → POST complete + revalidateReviewsAndStats
+  it("handleOverdueContinue: POSTs complete and invalidates REVIEWS_KEY + STATISTICS_KEY", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("overdue-continue-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/reviews/review-2/complete",
+        expect.objectContaining({ method: "POST" })
+      );
+      expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
+      expect(mutateSpy).toHaveBeenCalledWith(STATISTICS_KEY);
+    });
+  });
+
+  // [Happy] handleOverdueReset → POST reset + revalidateReviewsOnly
+  it("handleOverdueReset: POSTs reset and invalidates REVIEWS_KEY only", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("overdue-reset-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/reviews/review-3/reset",
+        expect.objectContaining({ method: "POST" })
+      );
+      expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
+    });
+    expect(mutateSpy).not.toHaveBeenCalledWith(STATISTICS_KEY);
+  });
+
+  // [Boundary] stats가 undefined여도 streak=0 fallback으로 정상 렌더 (?? 0 분기)
+  it("renders with streak=0 fallback when statistics data is undefined", () => {
+    mockUseSWRFor({
+      statistics: { data: undefined, error: new Error("stats down") },
+    });
+    render(<DashboardPage />);
+    expect(screen.getByTestId("summary").textContent).toContain("streak:0");
   });
 });

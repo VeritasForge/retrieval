@@ -56,6 +56,16 @@ describe("getUrlHint", () => {
     expect(getUrlHint("https://example.com/article/v2")).toBe("Article");
   });
 
+  it("[Boundary] 마지막 segment가 확장자뿐(.html) → stripExtension 후 빈 문자열 → noise pop → 직전 segment", () => {
+    // "intro.html" 직전에 "guide", 마지막에 ".html"(strip 후 "") → isNoise("")=true pop
+    expect(getUrlHint("https://example.com/guide/.html")).toBe("Guide");
+  });
+
+  it("[Boundary] 마지막 segment가 구분자뿐(---) → 토큰 0개 → null", () => {
+    // "---" split → 빈 토큰만 → tokens.length === 0 → null
+    expect(getUrlHint("https://example.com/---")).toBeNull();
+  });
+
   // [Error]
   it("[Error] invalid URL — 예외 던지지 않고 null", () => {
     expect(getUrlHint("not-a-url")).toBeNull();

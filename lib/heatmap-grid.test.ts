@@ -135,4 +135,19 @@ describe("getMonthLabels", () => {
     const janCount = labels.filter((l) => l === "Jan").length;
     expect(janCount).toBe(1);
   });
+
+  // [Boundary] 전 주가 null인 주(실제 셀 없음) → 빈 라벨 (start>end로 all-null 주 생성)
+  it("[Boundary] 실제 셀이 없는 주(all-null)는 빈 라벨", () => {
+    // start > end → buildGrid가 모두 null인 주를 만든다
+    const grid = buildGrid("2024-01-10", "2024-01-08", new Map());
+    const labels = getMonthLabels(grid);
+    // 모든 주가 null이므로 모든 라벨이 빈 문자열
+    expect(labels.every((l) => l === "")).toBe(true);
+    expect(labels.length).toBe(grid.length);
+  });
+
+  // [Boundary] 빈 그리드 → 빈 라벨 배열
+  it("[Boundary] 빈 그리드 → 빈 라벨 배열", () => {
+    expect(getMonthLabels([])).toEqual([]);
+  });
 });
