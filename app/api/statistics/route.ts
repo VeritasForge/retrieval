@@ -5,6 +5,7 @@ import { and, eq, sql, gte, lte } from "drizzle-orm";
 import { getAuthUserId, unauthorized } from "@/lib/auth-utils";
 import { today, addDays, getKstDayOfWeek } from "@/lib/utils";
 import { calculateCurrentStreak, buildCompletedDateSet } from "@/lib/streak";
+import { buildAvailableYears } from "@/lib/available-years";
 
 export async function GET(request: Request) {
   const userId = await getAuthUserId();
@@ -181,16 +182,10 @@ export async function GET(request: Request) {
   }
   const heatmap: HeatmapDay[] = Array.from(heatmapMap.values());
 
-  // 사용 가능 연도 목록
+  // 사용 가능 연도 목록 (순수 가공 로직은 lib/available-years로 추출)
   const [firstCompleted] = firstCompletedRows;
   const currentYear = new Date().getFullYear();
-  const firstYear = firstCompleted?.date
-    ? parseInt(firstCompleted.date.slice(0, 4), 10)
-    : currentYear;
-  const availableYears: number[] = [];
-  for (let y = currentYear; y >= firstYear; y--) {
-    availableYears.push(y);
-  }
+  const availableYears = buildAvailableYears(firstCompleted?.date, currentYear);
 
   return NextResponse.json({
     dailyCounts,
