@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { sql } from "drizzle-orm";
 import { makeTestDb, type TestDb } from "@/test/db";
 import {
   users,
@@ -89,6 +90,10 @@ describe("GET /api/history", () => {
   beforeEach(async () => {
     auth.reset();
     const made = await makeTestDb();
+    // 프로덕션(UTC 세션)을 모사하기 위해 PGLite 세션 TZ를 UTC로 명시 고정한다.
+    // PGLite 기본 세션 TZ는 Etc/GMT-9(우연히 KST 오프셋)라, 고정하지 않으면
+    // date(... AT TIME ZONE 'Asia/Seoul')의 결과가 세션 TZ에 따라 달라진다(아래 KST 테스트 주석 참조).
+    await made.db.execute(sql`SET TIME ZONE 'UTC'`);
     dbHolder.db = made.db;
   });
 
@@ -138,32 +143,40 @@ describe("GET /api/history", () => {
     expect(await res.json()).toEqual([]);
   });
 
-  // [Boundary] date 파라미터(AT TIME ZONE 'Asia/Seoul') — KST 날짜로 필터
-  // 참고: 스키마의 completed_at은 `timestamp`(without tz)이고 PGLite는 JS Date를
-  // naive wall-clock으로 저장한다. 따라서 `date(completed_at AT TIME ZONE
-  // 'Asia/Seoul')`는 저장된 벽시계의 날짜 부분과 일치한다. 두 건을 서로 다른
-  // 날짜로 넣어 date=2026-05-03이 그날 건만 골라내는지 검증한다.
-  it("[Boundary] date 파라미터로 KST 날짜 필터", async () => {
+  // [Boundary] date 파라미터(AT TIME ZONE 'Asia/Seoul') — KST 기준 날짜 버킷팅
+  //
+  // 실제 동작(PGLite로 핀다운, UTC 세션 고정):
+  //   completed_at은 `timestamp`(WITHOUT tz)이고 drizzle은 JS Date를 UTC 벽시계로
+  //   naive 저장한다 (예: 2026-05-03T16:00Z → 저장값 "2026-05-03 16:00:00").
+  //   route의 `date(completed_at AT TIME ZONE 'Asia/Seoul')`는
+  //     1) naive 벽시계를 Seoul 로컬로 해석 → timestamptz (= UTC instant − 9h)
+  //     2) 그 timestamptz의 date를 세션 TZ(여기선 UTC 고정)로 계산
+  //   순효과: 버킷 = date(UTC_instant − 9h). 경계는 09:00:00Z (09:00Z−9h=00:00).
+  //   세션 TZ를 UTC로 고정했기에 결과는 결정적·세션무관(미고정 시 Etc/GMT-9에선 달라짐).
+  //
+  // 따라서 KST 자정(2026-05-03 00:00 KST = 2026-05-02 15:00Z)과 무관하게,
+  // date=2026-05-03 매칭 = (UTC_instant−9h)의 날짜가 2026-05-03인 건이다.
+  it("[Boundary] date 파라미터로 날짜 버킷 필터 (UTC 세션 고정)", async () => {
     const userId = await seedUser();
     const { task } = await seedGraph(userId);
-    // 벽시계 2026-05-03 → date=2026-05-03 매칭 대상
+    // 2026-05-03T16:00Z − 9h = 2026-05-03 07:00 → 버킷 2026-05-03 (매칭 대상)
     await seedCompletedReview(userId, task.id, {
       reviewOrder: 0,
       scheduledDate: "2026-05-03",
-      completedAt: new Date("2026-05-03T01:00:00Z"),
+      completedAt: new Date("2026-05-03T16:00:00Z"),
     });
-    // 벽시계 2026-05-02 → 제외 대상
+    // 2026-05-02T16:00Z − 9h = 2026-05-02 07:00 → 버킷 2026-05-02 (제외 대상)
     await seedCompletedReview(userId, task.id, {
       reviewOrder: 1,
       scheduledDate: "2026-05-02",
-      completedAt: new Date("2026-05-02T11:00:00Z"),
+      completedAt: new Date("2026-05-02T16:00:00Z"),
     });
     auth.setUserId(userId);
 
     const res = await GET(getReq("?date=2026-05-03"));
     const json = await res.json();
     expect(json).toHaveLength(1);
-    expect(json[0].review.reviewOrder).toBe(0); // 2026-05-03 건만
+    expect(json[0].review.reviewOrder).toBe(0); // 버킷 2026-05-03 건만
   });
 
   // [Boundary] 잘못된 date 형식은 무시(필터 미적용) → 전체 완료 반환
