@@ -170,7 +170,9 @@ describe("CLI 엔트리 — main() + 실행 가드", () => {
   });
 
   afterEach(() => {
-    process.argv[1] = savedArgv1;
+    if (savedArgv1 !== undefined) {
+      process.argv[1] = savedArgv1;
+    }
     exitSpy.mockRestore();
     vi.resetModules();
   });
