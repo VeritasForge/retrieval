@@ -36,21 +36,47 @@ describe("GET /api/url-metadata", () => {
   });
 
   // [Boundary] fetch가 타임아웃(5s) 초과 → setTimeout 콜백이 controller.abort() 실행
-  it("[Boundary] fetch 타임아웃 → abort 콜백 실행 후 fallback", async () => {
+  // F-06: title hint 우연 일치가 아니라 abort가 *실제로* 발생함을 직접 검증한다.
+  //  - fetch가 AbortSignal과 함께 호출됐는지
+  //  - 타이머 진행 후 그 signal.aborted === true 인지 (timeout 콜백이 abort()를 호출)
+  //  - abort 이벤트가 실제로 발화했는지 (listener spy)
+  it("[Boundary] fetch 타임아웃 → 5s 경과 시 AbortSignal이 abort되고 fallback", async () => {
     vi.useFakeTimers();
     vi.mocked(getAuthUserId).mockResolvedValue("user-1");
     vi.mocked(validateUrlForFetch).mockResolvedValue({ ok: true, resolvedAddress: "1.2.3.4" });
 
+    const abortListener = vi.fn();
+    let capturedSignal: AbortSignal | undefined;
     // fetch는 signal.abort 시 reject (실제 fetch 동작 모사) → 타임아웃 콜백이 abort를 호출하면 reject
     fetchMock.mockImplementation((_url: string, init: { signal: AbortSignal }) => {
+      capturedSignal = init.signal;
       return new Promise((_resolve, reject) => {
-        init.signal.addEventListener("abort", () => reject(new Error("aborted")));
+        init.signal.addEventListener("abort", () => {
+          abortListener();
+          reject(new Error("aborted"));
+        });
       });
     });
 
     const promise = GET(makeRequest("https://leetcode.com/problems/two-sum"));
+
+    // fetch는 AbortSignal과 함께 호출됐고, 아직 타임아웃 전이므로 abort 안 됨
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal!.aborted).toBe(false);
+    expect(abortListener).not.toHaveBeenCalled();
+
     // 타임아웃(5s) 경과 → setTimeout 콜백 실행 → controller.abort()
     await vi.advanceTimersByTimeAsync(5000);
+
+    // abort가 실제로 발생했음을 직접 검증 (hint 우연 일치가 아님)
+    expect(capturedSignal!.aborted).toBe(true);
+    expect(abortListener).toHaveBeenCalledTimes(1);
+
     const res = await promise;
     const json = await res.json();
     expect(res.status).toBe(200);
