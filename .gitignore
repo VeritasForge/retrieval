@@ -70,6 +70,9 @@ build/
 .svn/
 migrate_working_dir/
 
+# === Coverage ===
+coverage/
+
 # === Docs ===
 docs/demiurge/rl-verify/
 docs/superpowers/

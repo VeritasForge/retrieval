@@ -9,5 +9,31 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules", ".next", "dist"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html"],
+      // denylist (default-closed, rl-verify V4): 소스 전체를 분모에 넣고 생성물만 제외 →
+      // 테스트 없는 새 파일(co-located 컴포넌트·proxy·stores·db 로직)이 기본 포함되어 0%로 잡힘.
+      // exclude는 include 매칭 이후에 적용되어 우선한다 (Vitest 4 동작)
+      include: [
+        "lib/**/*.ts",
+        "components/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+        "stores/**/*.ts",
+        "db/**/*.ts",
+        "proxy.ts",
+      ],
+      // 생성물 / glue / 순수 선언만 제외 (빼는 건 눈에 보이는 diff로)
+      exclude: [
+        "components/ui/**",                 // shadcn 생성물 (손수정분은 추후 v8 ignore)
+        "app/**/layout.tsx",                // Next.js 레이아웃 boilerplate
+        "app/api/auth/\\[...nextauth\\]/**", // next-auth handlers re-export (literal [...] escaped — glob char-class otherwise)
+        "db/index.ts",                      // drizzle 연결 1줄 glue
+        "db/schema/**",                     // 테이블 선언 (실행 로직 없음)
+        "**/*.test.{ts,tsx}",
+        "**/*.d.ts",
+      ],
+      // thresholds 는 Phase 5에서 100% 로 활성화 (지금 켜면 매번 실패)
+    },
   },
 });
