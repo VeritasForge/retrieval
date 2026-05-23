@@ -43,6 +43,12 @@ vi.mock("@/components/dashboard/today-reviews", () => ({
       <button data-testid="complete-btn" onClick={() => onComplete("review-1")}>
         complete
       </button>
+      <button
+        data-testid="complete-rating-btn"
+        onClick={() => onComplete("review-1", 4)}
+      >
+        complete-with-rating
+      </button>
       <button data-testid="delete-btn" onClick={() => onDelete("task-1")}>
         delete
       </button>
@@ -198,6 +204,42 @@ describe("DashboardPage", () => {
     await waitFor(() => {
       expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
       expect(mutateSpy).toHaveBeenCalledWith(STATISTICS_KEY);
+    });
+  });
+
+  // [Happy] handleComplete가 rating을 받으면 올바른 endpoint+method+body({rating})로 POST
+  // ce-code-review F-05 (handleComplete POST body 미검증) 응답.
+  it("handleComplete: POSTs /api/reviews/:id/complete with serialized rating body", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("complete-rating-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/reviews/review-1/complete",
+        expect.objectContaining({
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rating: 4 }),
+        })
+      );
+    });
+  });
+
+  // [Boundary] rating 미지정 시 body는 {rating: undefined} → JSON 직렬화 시 "{}"
+  it("handleComplete: rating 생략 시 body가 {} (rating undefined 직렬화)", async () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    (await screen.findByTestId("complete-btn")).click();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/reviews/review-1/complete",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ rating: undefined }),
+        })
+      );
     });
   });
 
