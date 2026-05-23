@@ -35,6 +35,7 @@ function isNoise(segment: string): boolean {
 }
 
 function titleCaseToken(token: string): string {
+  /* v8 ignore next -- 도달불가 방어 가드: 호출부에서 length>0 토큰만 filter 후 전달 */
   if (token.length === 0) return token;
   return token[0].toUpperCase() + token.slice(1).toLowerCase();
 }

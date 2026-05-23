@@ -1,9 +1,11 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 
+/* v8 ignore start -- shadcn 생성물 (className 머지 유틸, 측정 제외) */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+/* v8 ignore stop */
 
 const KST_FORMATTER = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Seoul",

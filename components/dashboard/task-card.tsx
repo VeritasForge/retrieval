@@ -89,6 +89,7 @@ export function TaskCard({
   }
 
   function handleContinueClick() {
+    /* v8 ignore next -- 도달불가 방어 가드: 계속 버튼은 onContinue 있을 때만 렌더되고, disabled 속성이 continueDisabled 재진입 클릭을 차단함 */
     if (continueDisabled || !onContinue) return;
     setContinueDisabled(true);
     setTimeout(() => setContinueDisabled(false), 1000);
@@ -96,6 +97,7 @@ export function TaskCard({
   }
 
   function handleResetClick() {
+    /* v8 ignore next -- 도달불가 방어 가드: 다시 시작 버튼은 onReset 있을 때만 렌더됨 */
     if (!onReset) return;
     if (confirm("학습 진도를 처음부터 다시 시작하시겠습니까? 이전 복습 기록은 보존됩니다.")) {
       onReset(reviewId);

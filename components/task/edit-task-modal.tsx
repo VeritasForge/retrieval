@@ -53,6 +53,7 @@ export function EditTaskModal({ categories, strategies, onEdit, onDelete }: Edit
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    /* v8 ignore next -- 도달불가 방어 가드 (다이얼로그는 editTaskTarget 있을 때만 열려 submit 경로 없음, 리뷰 F-03) */
     if (!editTaskTarget) return;
     if (!categoryId || !strategyId || !title.trim()) return;
 
@@ -66,6 +67,7 @@ export function EditTaskModal({ categories, strategies, onEdit, onDelete }: Edit
   }
 
   function handleDelete() {
+    /* v8 ignore next -- 도달불가 방어 가드 (다이얼로그는 editTaskTarget 있을 때만 열려 delete 경로 없음, 리뷰 F-03) */
     if (!editTaskTarget) return;
     onDelete(editTaskTarget.taskId);
     closeEditTaskModal();
