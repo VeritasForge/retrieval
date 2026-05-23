@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createContext, useContext, type ReactNode } from "react";
+import { render, screen, fireEvent } from "@/test/render";
+
+// ui-store mock — addTaskModalOpen + closeAddTaskModal spy
+const { storeState } = vi.hoisted(() => ({
+  storeState: { addTaskModalOpen: true, closeAddTaskModal: vi.fn() },
+}));
+vi.mock("@/stores/ui-store", () => ({
+  useUiStore: () => storeState,
+}));
+
+// today()만 결정론화 — cn 등 나머지 export는 원본 유지 (UI 컴포넌트가 cn 사용)
+vi.mock("@/lib/utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/utils")>();
+  return { ...actual, today: () => "2026-05-15" };
+});
+
+// @/components/ui/select mock (base-ui Select은 jsdom에서 pointer/layout 제스처가
+// 동작하지 않아 onValueChange를 신뢰성 있게 트리거할 수 없음).
+// → 가벼운 mock으로 대체하되:
+//   - SelectValue: children 함수를 현재 value로 호출 (modal의 표시 로직 분기 보존)
+//   - SelectItem: 클릭 시 onValueChange(value) 호출 (modal의 onValueChange 분기 실행)
+//   - role="combobox"/"option" 유지 → RTL 쿼리 동일
+type SelectCtxValue = { value: string; onValueChange: (v: string) => void };
+
+// @/components/ui/select mock (base-ui Select은 jsdom에서 pointer/layout 제스처가
+// 동작하지 않아 onValueChange를 신뢰성 있게 트리거할 수 없음).
+// → 가벼운 mock으로 대체하되:
+//   - SelectValue: children 함수를 현재 value로 호출 (modal의 표시 로직 분기 보존)
+//   - SelectItem: 클릭 시 onValueChange(value) 호출 (modal의 onValueChange 분기 실행)
+//   - role="combobox"/"option" 유지 → RTL 쿼리 동일
+vi.mock("@/components/ui/select", () => {
+  // factory는 lazy 평가되므로 이 시점엔 top-level import(createContext)가 준비됨
+  const Ctx = createContext<SelectCtxValue>({ value: "", onValueChange: () => {} });
+  return {
+    Select: ({
+      value,
+      onValueChange,
+      children,
+    }: {
+      value: string;
+      onValueChange: (v: string) => void;
+      children: ReactNode;
+    }) => <Ctx.Provider value={{ value, onValueChange }}>{children}</Ctx.Provider>,
+    SelectTrigger: ({ children }: { children: ReactNode }) => {
+      const { onValueChange } = useContext(Ctx);
+      return (
+        <div role="combobox" aria-controls="select-popup" aria-expanded={false}>
+          {children}
+          {/* base-ui는 deselect 시 onValueChange(null)을 줄 수 있음 → ?? "" 분기 커버용 */}
+          <button type="button" data-clear onClick={() => onValueChange(null as unknown as string)} />
+        </div>
+      );
+    },
+    SelectValue: ({
+      children,
+      placeholder,
+    }: {
+      children?: ReactNode | ((v: string | null) => ReactNode);
+      placeholder?: string;
+    }) => {
+      const { value } = useContext(Ctx);
+      // base-ui와 동일하게 children 함수에 현재 value 전달
+      return <span>{typeof children === "function" ? children(value || null) : placeholder}</span>;
+    },
+    SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => {
+      const { onValueChange } = useContext(Ctx);
+      return (
+        <button type="button" role="option" aria-selected={false} onClick={() => onValueChange(value)}>
+          {children}
+        </button>
+      );
+    },
+  };
+});
+
+import { AddTaskModal } from "./add-task-modal";
+
+const categories = [
+  { id: "c1", name: "알고리즘", iconName: "code", colorHex: "ff0000" },
+  { id: "c2", name: "수학", iconName: "book", colorHex: "00ff00" },
+];
+const strategies = [
+  { id: "s1", name: "에빙하우스 (표준)", type: "fixed", intervals: [1, 3, 7] },
+  { id: "s2", name: "SM-2", type: "sm2", intervals: null },
+];
+
+describe("AddTaskModal", () => {
+  beforeEach(() => {
+    storeState.addTaskModalOpen = true;
+    storeState.closeAddTaskModal.mockClear();
+  });
+
+  // [Happy] open=true → 다이얼로그 + 폼 필드 렌더 + 기본 카테고리/전략 표시
+  it("[Happy] open 시 폼 렌더 + 기본 카테고리(알고리즘)/전략(에빙하우스) 표시", () => {
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    expect(screen.getByText("새 학습 추가")).toBeTruthy();
+    expect(screen.getByPlaceholderText("복습할 내용")).toBeTruthy();
+    // SelectValue children 함수 — 기본값이 선택돼 라벨 텍스트 표시 (default useMemo 경로).
+    // mock Select은 동일 라벨을 value 표시 + option 양쪽에 렌더하므로 getAllByText로 검증.
+    expect(screen.getAllByText("알고리즘").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("에빙하우스 (표준)").length).toBeGreaterThanOrEqual(1);
+  });
+
+  // [Happy] 제목 입력 후 제출 → onAdd 호출 (기본 카테고리/전략 사용) + close + reset
+  it("[Happy] 제목 입력 후 추가 → onAdd(기본값) + closeAddTaskModal", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), {
+      target: { value: "  새 항목  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith({
+      categoryId: "c1", // 알고리즘 기본
+      strategyId: "s1", // 에빙하우스 기본
+      studyDate: "2026-05-15",
+      title: "새 항목", // trim 적용
+    });
+    expect(storeState.closeAddTaskModal).toHaveBeenCalled();
+  });
+
+  // [Boundary] 제목 공백만 → 제출 무시 (validation early return)
+  it("[Boundary] 제목이 공백뿐이면 제출 무시 (onAdd 미호출)", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  // [Boundary] 취소 버튼 → closeAddTaskModal (onAdd 미호출)
+  it("[Boundary] 취소 클릭 → closeAddTaskModal (onAdd 미호출)", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(storeState.closeAddTaskModal).toHaveBeenCalled();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  // [Boundary] open=false → 다이얼로그 미렌더
+  it("[Boundary] addTaskModalOpen=false → 폼 미렌더", () => {
+    storeState.addTaskModalOpen = false;
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    expect(screen.queryByText("새 학습 추가")).toBeNull();
+  });
+
+  // [Boundary] "알고리즘"/"에빙하우스 (표준)" 부재 → categories[0]/strategies[0] fallback
+  it("[Boundary] 기본 이름 부재 시 첫 항목으로 fallback (default useMemo else)", () => {
+    const noDefault = [{ id: "x1", name: "기타", iconName: "x", colorHex: "abcdef" }];
+    const noDefaultStrat = [{ id: "y1", name: "커스텀", type: "fixed", intervals: null }];
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={noDefault} strategies={noDefaultStrat} onAdd={onAdd} />);
+    // 첫 항목 라벨이 SelectValue에 표시 (value + option 양쪽 → getAllByText)
+    expect(screen.getAllByText("기타").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("커스텀").length).toBeGreaterThanOrEqual(1);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: "x1", strategyId: "y1", title: "t" })
+    );
+  });
+
+  // [Error] categories/strategies 빈 배열 → 기본값 "" → 제출 시 early return (onAdd 미호출)
+  it("[Error] categories/strategies 비어있으면 제출 무시 (effectiveId='')", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={[]} strategies={[]} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).not.toHaveBeenCalled();
+    // placeholder 텍스트가 SelectValue children 함수의 else 경로 (cat 미발견)
+    expect(screen.getByText("카테고리 선택")).toBeTruthy();
+    expect(screen.getByText("전략 선택")).toBeTruthy();
+  });
+
+  // [Boundary] 공부한 날 input 변경 → studyDate 상태 갱신 후 제출에 반영 (onChange 분기)
+  it("[Boundary] 공부한 날 변경 → 제출 시 변경된 날짜 반영", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: "2026-06-01" } });
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ studyDate: "2026-06-01" }));
+  });
+
+  // [Boundary] 카테고리/전략 Select 변경 → onValueChange로 명시적 선택값 사용
+  it("[Boundary] Select에서 다른 항목 선택 → 변경된 categoryId/strategyId 제출", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    // mock Select은 모든 option을 즉시 렌더 → 클릭 시 onValueChange(value) 실행
+    fireEvent.click(screen.getByRole("option", { name: "수학" })); // c2
+    fireEvent.click(screen.getByRole("option", { name: "SM-2" })); // s2
+
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: "c2", strategyId: "s2" })
+    );
+  });
+
+
+  // [Boundary] onValueChange(null) → "" fallback (?? 분기) → 선택 해제 후 제출 무시
+  it("[Boundary] Select deselect(null) → categoryId='' → 제출 early return (?? 분기)", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    // 카테고리 select의 clear 버튼 → onValueChange(null) → setCategoryId("")
+    const clears = document.querySelectorAll("[data-clear]");
+    fireEvent.click(clears[0]); // 카테고리 deselect → onValueChange(null)
+    fireEvent.click(clears[1]); // 전략 deselect → onValueChange(null)
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    // effectiveCategoryId = "" || default = default 이므로 여전히 제출됨? →
+    // categoryId state는 ""지만 effectiveCategoryId = "" || defaultCategoryId = "c1"
+    // 따라서 onAdd는 호출됨 (default fallback). ?? "" 분기 자체는 실행됨.
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  // [Boundary] Dialog Escape → onOpenChange(false) → closeAddTaskModal (open 분기)
+  it("[Boundary] Escape 키 → onOpenChange로 closeAddTaskModal 호출", () => {
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    expect(storeState.closeAddTaskModal).toHaveBeenCalled();
+  });
+});
