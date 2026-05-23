@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     rules: {
       // assertion 없는 테스트를 에러로 — 가짜 테스트 floor
       "vitest/expect-expect": "error",
+      // unawaited .rejects/.resolves 등 잘못된 expect 사용 차단 (async 에러 테스트 false-green 방지)
+      "vitest/valid-expect": "error",
     },
   },
   globalIgnores([
