@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 
-/* v8 ignore start -- shadcn 생성물 (className 머지 유틸, 측정 제외) */
+/* v8 ignore start -- twMerge(clsx) 위임 유틸 (자체 로직·분기 없음). 실패 시 외부 패키지 버그이므로 측정 제외 */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }

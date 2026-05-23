@@ -113,4 +113,10 @@ describe("useUiStore", () => {
     expect(persisted.state.collapsedSections.upcoming).toBe(true);
     expect(persisted.state).not.toHaveProperty("sidebarCollapsed");
   });
+
+  // [Error] 예외 케이스 자연 부재 (CLAUDE.md 예외 조항):
+  // 모든 액션은 외부 호출/IO가 없는 순수 in-memory 상태 변형이고, toggleSection의
+  // key는 SectionKey 유니언 타입으로 컴파일 타임에 invalid 값이 차단되어 런타임
+  // 에러 경로가 존재하지 않는다. persist 직렬화도 실패 시 zustand가 내부에서
+  // 흡수하므로 store 액션 레벨에서 잡는 예외 타입이 없다.
 });
