@@ -1,8 +1,9 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyCredentials } from "@/lib/auth-credentials";
+import { jwtCallback, sessionCallback } from "@/lib/auth-callbacks";
 
-/* v8 ignore start -- NextAuth() 설정 객체는 라이브러리 glue (검증 로직은 lib/auth-credentials.ts로 추출됨) */
+/* v8 ignore start -- NextAuth() 호출 래퍼는 라이브러리 glue (검증/콜백 로직은 lib/auth-credentials.ts, lib/auth-callbacks.ts로 추출되어 단위 테스트됨) */
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
@@ -18,16 +19,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-      }
-      return token;
-    },
-    session({ session, token }) {
-      session.user.id = token.id as string;
-      return session;
-    },
+    jwt: jwtCallback,
+    session: sessionCallback,
   },
   pages: {
     signIn: "/login",
