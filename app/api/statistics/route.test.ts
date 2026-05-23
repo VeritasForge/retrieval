@@ -253,4 +253,39 @@ describe("GET /api/statistics", () => {
     const res = await GET(getReq());
     expect(res.status).toBe(401);
   });
+
+  // [Boundary] weekStatsRows가 비었을 때의 방어 fallback (?. + ?? 0)
+  // 실제로 count(*) 집계 쿼리는 항상 1행을 반환하므로 weekStatsRows[0]은 절대
+  // undefined가 되지 않는다 → completionRate의 `weekStatsRows[0]?.total ?? 0`
+  // fallback 분기는 정상 DB로는 도달 불가능한 방어 코드다. 모든 select 빌더가 빈
+  // 배열로 resolve하는 thenable stub db로 교체해 이 분기를 실행시킨다(회귀 고정).
+  it("[Boundary] 빈 집계 행 → completionRate fallback 0,0", async () => {
+    auth.setUserId("user-1");
+    // drizzle 쿼리 빌더를 흉내내는 제네릭 thenable. 모든 체인 메서드는 자신을
+    // 돌려주고, await 시 [] 로 resolve → 7개 Promise.all 쿼리 전부 빈 결과.
+    const makeEmptyBuilder = () => {
+      const builder: Record<string, unknown> = {};
+      const methods = [
+        "select",
+        "from",
+        "innerJoin",
+        "where",
+        "groupBy",
+        "orderBy",
+        "limit",
+      ];
+      for (const m of methods) builder[m] = () => builder;
+      builder.then = (resolve: (v: unknown[]) => unknown) => resolve([]);
+      return builder;
+    };
+    dbHolder.db = { select: () => makeEmptyBuilder() };
+
+    const res = await GET(getReq());
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    // weekStatsRows[0] === undefined → ?. 단락 + ?? 0 → {0,0}
+    expect(json.completionRate).toEqual({ total: 0, completed: 0 });
+    expect(json.dailyCounts).toEqual([]);
+    expect(json.availableYears).toEqual([new Date().getFullYear()]);
+  });
 });
