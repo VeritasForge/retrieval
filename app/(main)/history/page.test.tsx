@@ -185,4 +185,10 @@ describe("HistoryPage", () => {
       await screen.findByText("해당 날짜에 복습 기록이 없습니다")
     ).toBeTruthy();
   });
+
+  // [Error] 예외 케이스 자연 부재 사유:
+  // page.tsx L40-41 fetchHistory는 fetch/res.json()에 try-catch가 없음 → fetch 실패나
+  // JSON 파싱 오류는 컴포넌트가 잡지 않고 그대로 reject되어 Next.js error boundary로 전파됨.
+  // 즉 에러 처리는 컴포넌트 책임이 아니라 상위 boundary 책임이므로 컴포넌트 단위 [Error]
+  // 케이스가 자연스럽게 부재함.
 });

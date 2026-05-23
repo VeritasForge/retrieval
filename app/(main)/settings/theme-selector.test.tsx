@@ -69,12 +69,18 @@ describe("ThemeSelector", () => {
     themeHolder.value = "system";
   });
 
-  // [Happy] 옵션 3개(라이트/다크/시스템) 렌더 + 현재 theme 표시
-  it("[Happy] 옵션 렌더 + 현재 theme(system) value 표시", () => {
+  // [Happy] 옵션 3개(라이트/다크/시스템) 렌더 + 현재 theme value 전파
+  // 주의: select-value textContent는 mock이 raw value(useTheme의 theme)를 그대로 반영한 것.
+  // 실제 base-ui Select.Value는 SelectItem의 label("시스템")을 표시하지만,
+  // 표시 라벨 fidelity는 mock 범위 밖(jsdom에서 base-ui pointer/layout 미동작).
+  // 따라서 이 테스트는 "useTheme의 theme이 Select value prop으로 전파된다"는
+  // 값 전파 계약(value propagation contract)을 검증한다.
+  it("[Happy] 옵션 렌더 + theme(system)이 Select value로 전파", () => {
     render(<ThemeSelector />);
     expect(screen.getByRole("option", { name: "라이트" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "다크" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "시스템" })).toBeTruthy();
+    // useTheme.theme="system" → Select value="system"으로 전파됨(mock이 value 노출).
     expect(screen.getByTestId("select-value").textContent).toBe("system");
   });
 
@@ -99,10 +105,11 @@ describe("ThemeSelector", () => {
     expect(setThemeSpy).not.toHaveBeenCalled();
   });
 
-  // [Boundary] theme이 다른 값(light)일 때도 현재 value 반영
-  it("[Boundary] theme=light → value=light 표시", () => {
+  // [Boundary] theme이 다른 값(light)일 때도 value 전파 (라벨 fidelity 아님 — mock 범위 밖)
+  it("[Boundary] theme=light → Select value=light로 전파", () => {
     themeHolder.value = "light";
     render(<ThemeSelector />);
+    // useTheme.theme="light" → Select value="light"로 전파됨(라벨 "라이트"는 mock 범위 밖).
     expect(screen.getByTestId("select-value").textContent).toBe("light");
   });
 

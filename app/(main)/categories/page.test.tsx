@@ -87,14 +87,28 @@ describe("CategoriesPage", () => {
   });
 
   // [Happy] 기본 카테고리는 삭제 버튼 미노출, 비기본은 노출
+  // page.tsx L101 편집(Pencil)은 항상, L104 `{!cat.isDefault && ...Trash2}` 삭제는 비기본만.
+  // 약한 ">= 4" 대신 정확 카운트 + 음성 assertion으로 guard 회귀 차단:
+  //   c1(default): 편집만, c2(!default): 편집+삭제 → ghost icon 3개 (편집2 + 삭제1).
+  //   guard가 제거되면 삭제 2개가 되어 icon 버튼이 4개로 늘어 이 테스트가 실패함.
   it("[Happy] isDefault=true는 삭제 버튼 없음, false는 있음", () => {
     mockSWR({ data: categories });
     render(<CategoriesPage />);
-    // 비기본(수학)에만 Trash 버튼 → ghost icon button 2개(편집) + 1개(삭제) 구성
-    // 편집 버튼은 2개 (각 카테고리), 삭제 버튼은 1개 (수학만)
-    const buttons = screen.getAllByRole("button");
-    // 추가 + 편집2 + 삭제1 = 최소 4개
-    expect(buttons.length).toBeGreaterThanOrEqual(4);
+    const iconButtons = screen
+      .getAllByRole("button")
+      .filter((b) => b.querySelector("svg") && b.textContent === "");
+    // 편집2(c1,c2) + 삭제1(c2만) = 3개. guard 제거 시 4개가 되어 실패.
+    expect(iconButtons.length).toBe(3);
+    // 삭제 버튼(Trash2 onClick=handleDelete)을 클릭하면 c2만 DELETE 호출.
+    // 삭제 버튼은 마지막 icon 버튼(c2 행의 두 번째 ghost icon).
+    fireEvent.click(iconButtons[iconButtons.length - 1]);
+    expect(global.fetch).toHaveBeenCalledWith("/api/categories/c2", {
+      method: "DELETE",
+    });
+    // 음성 assertion: 기본 카테고리(c1)의 삭제는 존재하지 않음 → 어떤 호출도 c1 DELETE 아님.
+    expect(global.fetch).not.toHaveBeenCalledWith("/api/categories/c1", {
+      method: "DELETE",
+    });
   });
 
   // [Happy] "추가" 클릭 → 다이얼로그 열림 ("새 카테고리" 제목)
@@ -116,9 +130,18 @@ describe("CategoriesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
 
     await waitFor(() => {
+      // handleSave가 보내는 form shape 검증 (page.tsx L40 openCreate 기본값 + name 수정).
+      // openCreate: { name:"", iconName:"menu_book", colorHex:"6366F1" } → name만 "새이름"으로.
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/categories",
-        expect.objectContaining({ method: "POST" })
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            name: "새이름",
+            iconName: "menu_book",
+            colorHex: "6366F1",
+          }),
+        })
       );
       expect(mutateCategoriesSpy).toHaveBeenCalled();
     });
@@ -137,9 +160,18 @@ describe("CategoriesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => {
+      // openEdit(c1)이 form을 c1 값으로 프리필 → 수정 없이 저장하면 그대로 PATCH body.
+      // c1: { name:"알고리즘", iconName:"code", colorHex:"6366F1" }.
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/categories/c1",
-        expect.objectContaining({ method: "PATCH" })
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({
+            name: "알고리즘",
+            iconName: "code",
+            colorHex: "6366F1",
+          }),
+        })
       );
       expect(mutateCategoriesSpy).toHaveBeenCalled();
     });

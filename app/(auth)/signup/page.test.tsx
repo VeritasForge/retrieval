@@ -100,6 +100,10 @@ describe("SignupPage", () => {
     ).toBeTruthy();
     expect(signInSpy).not.toHaveBeenCalled();
     expect(pushSpy).not.toHaveBeenCalled();
+    // loading 해제 검증 (page.tsx L36 setLoading(false)) — 에러 후 버튼이 다시 활성화.
+    // 라벨이 "creating…"→"initialize"로 복귀하고 disabled가 풀려 재시도 가능.
+    const btn = screen.getByRole("button", { name: /initialize/i });
+    expect(btn.hasAttribute("disabled")).toBe(false);
   });
 
   // [Boundary] API가 ok=false + error 본문 없음 → 기본 메시지 fallback
