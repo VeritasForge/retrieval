@@ -167,6 +167,25 @@ describe("GET/PATCH/DELETE /api/tasks/[id]", () => {
     expect(res.status).toBe(401);
   });
 
+  // [Error] invalid body PATCH → 현재 동작 문서화: route에 입력 검증이 없어
+  // body를 그대로 db.update().set(body)에 전달한다. NOT NULL 컬럼(title)에 null을
+  // 주면 DB 제약 위반으로 핸들러가 throw한다(catch 없음 → reject). complete route와
+  // 달리 zod 검증이 없다는 사실을 핀다운한다. (PGLite로 확인: DrizzleQueryError)
+  it("[Error] PATCH invalid body (NOT NULL 위반) → throw (검증 부재)", async () => {
+    const userId = await seedUser();
+    const task = await seedTask(userId, "원래");
+    auth.setUserId(userId);
+
+    // title은 NOT NULL → null 세팅 시 DB 제약 위반으로 거부됨
+    await expect(
+      PATCH(patchReq({ title: null }), ctx(task.id))
+    ).rejects.toThrow();
+
+    // 트랜잭션 없이 단일 update가 실패했으므로 원본은 그대로 유지
+    const rows = await db().select().from(tasks).where(eq(tasks.id, task.id));
+    expect(rows[0].title).toBe("원래");
+  });
+
   // ── DELETE ─────────────────────────────────────────────────────────
   // [Happy] task + 연관 리뷰 스케줄 모두 삭제 → success
   it("[Happy] DELETE → task와 연관 리뷰 스케줄 삭제", async () => {

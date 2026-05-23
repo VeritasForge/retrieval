@@ -194,6 +194,10 @@ describe("POST /api/reviews/[id]/complete", () => {
     const [t] = await db().select().from(tasks).where(eq(tasks.id, task.id));
     expect(t.repetitions).toBe(1); // 0 → 1
     expect(t.interval).toBe(1);
+    // SM-2 손계산 (rating 2 → quality 4): repetitions 0 → interval=1.
+    // EF = 2.5 + (0.1 - (5-4)*(0.08 + (5-4)*0.02)) = 2.5 + (0.1 - 0.1) = 2.5 (불변).
+    // taskUpdate가 실제로 easinessFactor/interval을 DB에 쓰는지 핀다운 (RR02).
+    expect(t.easinessFactor).toBeCloseTo(2.5, 5);
     expect(t.graduated).toBe(false);
 
     const pending = (
@@ -221,6 +225,49 @@ describe("POST /api/reviews/[id]/complete", () => {
     // rating 2 → quality 4 (>=3) → repetitions 0→1
     expect(t.repetitions).toBe(1);
   });
+
+  // [Boundary] sm2, rating 0/1 (quality<3) → repetitions/interval 리셋 분기
+  // calculateSm2: quality<3이면 repetitions=0, interval=1 (졸업 임계 미만 → not graduated).
+  // 손계산(PGLite/유닛 검증):
+  //   rating=0(quality 0): repetitions=0, interval=1, EF=2.5-0.8=1.7
+  //   rating=1(quality 2): repetitions=0, interval=1, EF=2.5-0.32=2.18
+  // 사전 상태 repetitions=3/interval=10이 리셋되는지, 새 schedule(interval=1)이 도는지 검증.
+  it.each([
+    { rating: 0, expectedEf: 1.7 },
+    { rating: 1, expectedEf: 2.18 },
+  ])(
+    "[Boundary] sm2 rating $rating (quality<3) → repetitions/interval 리셋",
+    async ({ rating, expectedEf }) => {
+      const userId = await seedUser();
+      const stratId = await seedStrategy(userId, "sm2", null);
+      const task = await seedTask(userId, stratId, {
+        easinessFactor: 2.5,
+        interval: 10,
+        repetitions: 3,
+      });
+      const review = await seedReview(userId, task.id, { reviewOrder: 2 });
+      auth.setUserId(userId);
+
+      const res = await POST(postReq({ rating }), ctx(review.id));
+      expect(res.status).toBe(200);
+
+      const [t] = await db().select().from(tasks).where(eq(tasks.id, task.id));
+      expect(t.repetitions).toBe(0); // 3 → 0 리셋
+      expect(t.interval).toBe(1); // 10 → 1 리셋
+      expect(t.easinessFactor).toBeCloseTo(expectedEf, 5);
+      expect(t.graduated).toBe(false); // interval 1 <= 180
+
+      // 새 schedule이 interval=1로 1건 생성 (reviewOrder = claimed(2) + 1 = 3)
+      const pending = (
+        await db()
+          .select()
+          .from(reviewSchedules)
+          .where(eq(reviewSchedules.taskId, task.id))
+      ).filter((r) => r.status === "pending");
+      expect(pending).toHaveLength(1);
+      expect(pending[0].reviewOrder).toBe(3);
+    }
+  );
 
   // [Boundary] sm2, interval이 졸업 임계 초과 → graduated + 스케줄 없음
   it("[Boundary] sm2 interval 졸업 임계 초과 → graduated", async () => {
