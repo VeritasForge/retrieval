@@ -48,6 +48,17 @@ describe("createTaskSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  // [Error] strategyId가 uuid 아님 (categoryId와 대칭)
+  it("[Error] strategyId가 uuid가 아니면 실패", () => {
+    const result = createTaskSchema.safeParse({
+      categoryId: UUID,
+      strategyId: "not-a-uuid",
+      studyDate: "2026-05-23",
+      title: "x",
+    });
+    expect(result.success).toBe(false);
+  });
+
   // [Error] studyDate 형식 불일치 (regex)
   it("[Error] studyDate가 YYYY-MM-DD 형식이 아니면 실패", () => {
     const result = createTaskSchema.safeParse({
@@ -88,6 +99,16 @@ describe("createCategorySchema", () => {
       colorHex: "abcdef",
     });
     expect(result.success).toBe(true);
+  });
+
+  // [Error] name 빈 문자열 (min 1 위반)
+  it("[Error] name이 빈 문자열이면 실패 (min 1 미만)", () => {
+    const result = createCategorySchema.safeParse({
+      name: "",
+      iconName: "book",
+      colorHex: "FF00AA",
+    });
+    expect(result.success).toBe(false);
   });
 
   // [Error] name 51자 (max 초과)
@@ -165,6 +186,21 @@ describe("createStrategySchema", () => {
   it("[Boundary] intervals 원소 1개도 통과", () => {
     const result = createStrategySchema.safeParse({ name: "단일", intervals: [1] });
     expect(result.success).toBe(true);
+  });
+
+  // [Error] name 빈 문자열 (min 1 위반)
+  it("[Error] name이 빈 문자열이면 실패 (min 1 미만)", () => {
+    const result = createStrategySchema.safeParse({ name: "", intervals: [3] });
+    expect(result.success).toBe(false);
+  });
+
+  // [Error] name 51자 (max 50 초과)
+  it("[Error] name이 51자면 실패 (max 50 초과)", () => {
+    const result = createStrategySchema.safeParse({
+      name: "a".repeat(51),
+      intervals: [3],
+    });
+    expect(result.success).toBe(false);
   });
 
   // [Error] intervals 빈 배열 (min(1) 위반)
@@ -265,12 +301,22 @@ describe("signupSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  // [Error] name 빈 문자열
-  it("[Error] name이 빈 문자열이면 실패", () => {
+  // [Error] name 빈 문자열 (min 1 위반)
+  it("[Error] name이 빈 문자열이면 실패 (min 1 미만)", () => {
     const result = signupSchema.safeParse({
       email: "user@example.com",
       password: "password123",
       name: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  // [Error] name 51자 (max 50 초과)
+  it("[Error] name이 51자면 실패 (max 50 초과)", () => {
+    const result = signupSchema.safeParse({
+      email: "user@example.com",
+      password: "password123",
+      name: "n".repeat(51),
     });
     expect(result.success).toBe(false);
   });

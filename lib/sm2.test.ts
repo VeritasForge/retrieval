@@ -48,19 +48,23 @@ describe("calculateSm2", () => {
     );
   });
 
-  // Note on rating 3 above: interval = round(interval * EF_BEFORE_UPDATE).
-  // The code computes interval using the *input* easinessFactor (2.5), THEN updates EF.
-  // So round(10 * 2.5) = 25 regardless of the new EF 2.6. Verify explicitly:
-  it("[Happy] interval은 EF 업데이트 전 값으로 계산된다 (rating 3)", () => {
+  // interval = round(interval * EF_BEFORE_UPDATE). The code computes interval
+  // using the *input* easinessFactor, THEN updates EF. To prove the BEFORE/AFTER
+  // distinction we need an input where the two diverge after rounding — so we use
+  // EF=2.4 (rating 3 → q=5 → ΔEF=+0.1 → new EF 2.5):
+  //   interval BEFORE update: round(10 * 2.4) = round(24)   = 24
+  //   interval AFTER  update: round(10 * 2.5) = round(25)   = 25  ← NOT used
+  // round(10*2.5)=25 != round(10*2.4)=24, so 24 unambiguously proves the input EF is used.
+  it("[Happy] interval은 EF 업데이트 전 값으로 계산된다 (EF=2.4, rating 3)", () => {
     const out = calculateSm2({
-      easinessFactor: 2.5,
+      easinessFactor: 2.4,
       interval: 10,
       repetitions: 2,
       rating: 3,
     });
-    // interval uses input EF (2.5): round(10*2.5)=25, NOT round(10*2.6)=26
-    expect(out.interval).toBe(25);
-    expect(out.easinessFactor).toBeCloseTo(2.6, 10);
+    // interval uses input EF (2.4): round(10*2.4)=24, NOT round(10*2.5)=25
+    expect(out.interval).toBe(24);
+    expect(out.easinessFactor).toBeCloseTo(2.5, 10);
   });
 
   // ──────────────────────── [Boundary] ────────────────────────
@@ -93,13 +97,13 @@ describe("calculateSm2", () => {
     expect(out.graduated).toBe(false);
   });
 
-  // EF floor: low EF + worst rating must clamp at 1.3
-  it("[Boundary] EF가 1.3 미만으로 내려가면 1.3으로 클램프", () => {
+  // EF floor: low EF + worst rating (rating=0, q=0, fail 분기) must clamp at 1.3
+  it("[Boundary] fail 분기(rating=0)에서 EF가 1.3 미만으로 내려가면 1.3으로 클램프", () => {
     const out = calculateSm2({
       easinessFactor: 1.3, // already at floor
       interval: 10,
       repetitions: 5,
-      rating: 0, // q=0 → delta -0.8 → 0.5 → clamp 1.3
+      rating: 0, // q=0 → fail 분기 → delta -0.8 → 1.3-0.8=0.5 → clamp 1.3
     });
     expect(out.easinessFactor).toBe(1.3);
   });
@@ -221,11 +225,13 @@ describe("previewSm2", () => {
     expect(preview[3]).toBe(1); // pass + reps0 → 1
   });
 
-  // [Boundary] repetitions=1 → pass branches give interval 6
-  it("[Boundary] repetitions=1 → pass 분기는 interval=6", () => {
+  // [Boundary] repetitions=1 → pass branches give interval 6, fail branches give 1
+  it("[Boundary] repetitions=1 → pass 분기는 interval=6, fail 분기는 interval=1", () => {
     const preview = previewSm2({ easinessFactor: 2.5, interval: 50, repetitions: 1 });
-    expect(preview[2]).toBe(6);
-    expect(preview[3]).toBe(6);
+    expect(preview[0]).toBe(1); // fail (q=0) → interval=1
+    expect(preview[1]).toBe(1); // fail (q=2) → interval=1
+    expect(preview[2]).toBe(6); // pass + reps1 → 6
+    expect(preview[3]).toBe(6); // pass + reps1 → 6
   });
 
   // [Error] 카테고리: previewSm2는 외부 호출/IO가 없는 순수 매핑이며
