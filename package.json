@@ -11,6 +11,7 @@
     "db:down": "docker compose down",
     "db:push": "npx drizzle-kit push",
     "db:generate": "npx drizzle-kit generate",
+    "db:check-drift": "DATABASE_URL=\"postgresql://drift:check@localhost:5432/noop\" npx drizzle-kit generate && git diff --exit-code drizzle/",
     "db:studio": "npx drizzle-kit studio",
     "test": "vitest run",
     "test:watch": "vitest",
