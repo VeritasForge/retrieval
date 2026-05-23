@@ -1,10 +1,8 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { compare } from "bcryptjs";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { verifyCredentials } from "@/lib/auth-credentials";
 
+/* v8 ignore start -- NextAuth() 설정 객체는 라이브러리 glue (검증 로직은 lib/auth-credentials.ts로 추출됨) */
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
@@ -15,24 +13,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       async authorize(credentials) {
         const email = credentials.email as string;
         const password = credentials.password as string;
-
-        const [user] = await db
-          .select()
-          .from(users)
-          .where(eq(users.email, email))
-          .limit(1);
-
-        if (!user) return null;
-
-        // TODO: 임시 자동 로그인 우회 (dev only) - 반드시 제거할 것
-        if (process.env.NODE_ENV === "development" && email === "test@test.com") {
-          return { id: user.id, email: user.email, name: user.name };
-        }
-
-        const isValid = await compare(password, user.passwordHash);
-        if (!isValid) return null;
-
-        return { id: user.id, email: user.email, name: user.name };
+        return verifyCredentials(email, password);
       },
     }),
   ],
@@ -52,3 +33,4 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     signIn: "/login",
   },
 });
+/* v8 ignore stop */
