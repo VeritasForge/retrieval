@@ -37,7 +37,11 @@ export default defineConfig({
         "**/*.test.{ts,tsx}",
         "**/*.d.ts",
       ],
-      // thresholds 는 Phase 5에서 100% 로 활성화 (지금 켜면 매번 실패)
+      // Phase 5: 전 범위 100% 달성 후 잠금. include 범위 내 신규 미커버 코드 발생 시
+      // 커버리지 실행이 exit≠0 으로 실패 → 회귀 영구 차단.
+      thresholds: {
+        100: true,
+      },
     },
   },
 });
