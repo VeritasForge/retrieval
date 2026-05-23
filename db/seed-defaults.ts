@@ -62,7 +62,14 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+// CLI로 직접 실행될 때만 main()을 돌린다 (`npx tsx db/seed-defaults.ts`).
+// 가드가 없으면 이 모듈을 import하는 순간(테스트 러너 포함) main()+process.exit가
+// 실행되어 프로세스를 죽인다. import.meta.url(이 모듈 경로)과 process.argv[1](실행
+// 엔트리 경로)을 비교해, 엔트리로 실행된 경우에만 main을 호출한다. import 시엔 둘이
+// 달라 실행되지 않으므로 라이브러리(seedDefaultsForUser)로 안전하게 쓸 수 있다.
+if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
