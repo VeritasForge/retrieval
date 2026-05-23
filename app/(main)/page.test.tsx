@@ -340,7 +340,7 @@ describe("DashboardPage", () => {
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/reviews/review-2/complete",
-        expect.objectContaining({ method: "POST" })
+        expect.objectContaining({ method: "POST", body: JSON.stringify({}) })
       );
       expect(mutateSpy).toHaveBeenCalledWith(REVIEWS_KEY);
       expect(mutateSpy).toHaveBeenCalledWith(STATISTICS_KEY);
