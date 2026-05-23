@@ -22,3 +22,6 @@ export async function makeTestDb() {
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
   return { db, client };
 }
+
+/** makeTestDb가 반환하는 drizzle DB 타입 — route 테스트에서 `@/db` mock 홀더 타이핑에 사용. */
+export type TestDb = Awaited<ReturnType<typeof makeTestDb>>["db"];

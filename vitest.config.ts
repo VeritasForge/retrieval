@@ -9,6 +9,10 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules", ".next", "dist"],
+    // coverage 계측(v8) 시 PGLite migrate가 기본 5s 타임아웃을 초과하는 환경 이슈 대응.
+    // 기존 비-PGLite 테스트엔 무해 (정상 통과는 한참 빨리 끝나므로 상한만 늘림).
+    testTimeout: 30000,
+    hookTimeout: 30000,
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
