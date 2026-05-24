@@ -204,7 +204,7 @@ describe("GET /api/reviews", () => {
   // 누락했다. route를 date(completedAt AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Seoul')=today로
   // 고친 뒤에는 올바른 KST 날짜(TODAY)로 잡혀야 한다.
   //
-  // 기대값은 PGLite(UTC 세션 고정) 실증으로 도출:
+  // 기대값은 PGLite 실증으로 도출 (fix는 세션 TZ 독립 — 기본 Etc/GMT-9 포함 어느 세션에서도 동일):
   //   KST TODAY 08:30 = 전날 23:30Z → 신표현 KST=TODAY (match=true), 구표현 ::date=전날(누락).
   it("[Boundary] KST 00:00–09:00 완료 건이 completed에 포함 (UTC date 버그 회귀)", async () => {
     const userId = await seedUser();
