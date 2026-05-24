@@ -143,40 +143,65 @@ describe("GET /api/history", () => {
     expect(await res.json()).toEqual([]);
   });
 
-  // [Boundary] date 파라미터(AT TIME ZONE 'Asia/Seoul') — KST 기준 날짜 버킷팅
+  // [Boundary] date 파라미터 — KST(Asia/Seoul) 기준 날짜 버킷팅 (UTC 세션 고정)
   //
-  // 실제 동작(PGLite로 핀다운, UTC 세션 고정):
+  // 올바른 동작(PGLite로 핀다운, 운영 UTC 세션 모사):
   //   completed_at은 `timestamp`(WITHOUT tz)이고 drizzle은 JS Date를 UTC 벽시계로
-  //   naive 저장한다 (예: 2026-05-03T16:00Z → 저장값 "2026-05-03 16:00:00").
-  //   route의 `date(completed_at AT TIME ZONE 'Asia/Seoul')`는
-  //     1) naive 벽시계를 Seoul 로컬로 해석 → timestamptz (= UTC instant − 9h)
-  //     2) 그 timestamptz의 date를 세션 TZ(여기선 UTC 고정)로 계산
-  //   순효과: 버킷 = date(UTC_instant − 9h). 경계는 09:00:00Z (09:00Z−9h=00:00).
-  //   세션 TZ를 UTC로 고정했기에 결과는 결정적·세션무관(미고정 시 Etc/GMT-9에선 달라짐).
+  //   naive 저장한다 (예: 2026-05-02T16:00Z → 저장값 "2026-05-02 16:00:00").
+  //   route의 `date((completed_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul')`는
+  //     1) naive 벽시계를 UTC 순간으로 확정 → timestamptz (= 원래 UTC instant)
+  //     2) 그 instant를 Seoul 벽시계(UTC+9)로 변환해 date를 취함
+  //   순효과: 버킷 = KST 날짜. 경계는 KST 자정 = 15:00:00Z (직전날 15:00Z부터 그날).
+  //   세션 TZ와 무관하게 결정적(이중 변환이 세션-TZ 의존을 제거).
   //
-  // 따라서 KST 자정(2026-05-03 00:00 KST = 2026-05-02 15:00Z)과 무관하게,
-  // date=2026-05-03 매칭 = (UTC_instant−9h)의 날짜가 2026-05-03인 건이다.
-  it("[Boundary] date 파라미터로 날짜 버킷 필터 (UTC 세션 고정)", async () => {
+  // KST 자정 = 15:00:00Z. 2026-05-03 KST = [2026-05-02 15:00Z, 2026-05-03 15:00Z).
+  // 아래 기대값은 전부 PGLite 실증(UTC 세션 고정)으로 도출한 KST 날짜다.
+  it("[Boundary] date 파라미터로 KST 날짜 버킷 필터 (UTC 세션 고정)", async () => {
     const userId = await seedUser();
     const { task } = await seedGraph(userId);
-    // 2026-05-03T16:00Z − 9h = 2026-05-03 07:00 → 버킷 2026-05-03 (매칭 대상)
+    // 2026-05-02T16:00Z = KST 2026-05-03 01:00 → KST 날짜 2026-05-03 (매칭 대상)
     await seedCompletedReview(userId, task.id, {
       reviewOrder: 0,
       scheduledDate: "2026-05-03",
-      completedAt: new Date("2026-05-03T16:00:00Z"),
+      completedAt: new Date("2026-05-02T16:00:00Z"),
     });
-    // 2026-05-02T16:00Z − 9h = 2026-05-02 07:00 → 버킷 2026-05-02 (제외 대상)
+    // 2026-05-03T16:00Z = KST 2026-05-04 01:00 → KST 날짜 2026-05-04 (제외 대상)
     await seedCompletedReview(userId, task.id, {
       reviewOrder: 1,
-      scheduledDate: "2026-05-02",
-      completedAt: new Date("2026-05-02T16:00:00Z"),
+      scheduledDate: "2026-05-04",
+      completedAt: new Date("2026-05-03T16:00:00Z"),
     });
     auth.setUserId(userId);
 
     const res = await GET(getReq("?date=2026-05-03"));
     const json = await res.json();
     expect(json).toHaveLength(1);
-    expect(json[0].review.reviewOrder).toBe(0); // 버킷 2026-05-03 건만
+    expect(json[0].review.reviewOrder).toBe(0); // KST 날짜 2026-05-03 건만
+  });
+
+  // [Boundary] KST 자정 경계(15:00:00Z) — 경계 직전/직후가 올바른 KST 날짜로 분리됨.
+  // 실증값: 15:00:00Z → KST 2026-05-03 00:00(2026-05-03 버킷), 14:59:00Z → 2026-05-02 버킷.
+  it("[Boundary] KST 자정 경계(15:00Z)로 날짜가 갈림", async () => {
+    const userId = await seedUser();
+    const { task } = await seedGraph(userId);
+    // 2026-05-02T15:00:00Z = KST 2026-05-03 00:00 정각 → KST 날짜 2026-05-03 (매칭)
+    await seedCompletedReview(userId, task.id, {
+      reviewOrder: 0,
+      scheduledDate: "2026-05-03",
+      completedAt: new Date("2026-05-02T15:00:00Z"),
+    });
+    // 2026-05-02T14:59:00Z = KST 2026-05-02 23:59 → KST 날짜 2026-05-02 (제외)
+    await seedCompletedReview(userId, task.id, {
+      reviewOrder: 1,
+      scheduledDate: "2026-05-02",
+      completedAt: new Date("2026-05-02T14:59:00Z"),
+    });
+    auth.setUserId(userId);
+
+    const res = await GET(getReq("?date=2026-05-03"));
+    const json = await res.json();
+    expect(json).toHaveLength(1);
+    expect(json[0].review.reviewOrder).toBe(0); // KST 자정 정각 건만 (15:00Z)
   });
 
   // [Boundary] 잘못된 date 형식은 무시(필터 미적용) → 전체 완료 반환
