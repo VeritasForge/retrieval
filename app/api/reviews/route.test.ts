@@ -35,6 +35,16 @@ const TOMORROW = addDays(TODAY, 1);
 const IN_3_DAYS = addDays(TODAY, 3);
 const IN_10_DAYS = addDays(TODAY, 10);
 
+/**
+ * KST 날짜 문자열 + KST 벽시계 시각(h, min)을 UTC instant로 변환.
+ * lib/utils의 dateStringToKstMillis와 동일 산술(KST=UTC+9, 세션 TZ 무관).
+ * 예: kstInstant("2026-05-03", 8, 30) = 2026-05-02T23:30:00Z (= KST 05-03 08:30).
+ */
+function kstInstant(dateStr: string, h: number, min: number): Date {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, h - 9, min, 0, 0));
+}
+
 async function seedUser(email = "u@test.com") {
   const [u] = await db()
     .insert(users)
@@ -84,6 +94,8 @@ async function seedReview(
     reviewOrder?: number;
     /** completed 건의 완료일(YYYY-MM-DD). 미지정 시 scheduledDate를 사용. */
     completedOn?: string;
+    /** completed 건의 완료 시각을 명시적 instant로 고정(KST 경계 테스트용). 지정 시 completedOn 무시. */
+    completedAt?: Date;
   }
 ) {
   await db()
@@ -94,12 +106,14 @@ async function seedReview(
       scheduledDate: opts.scheduledDate,
       reviewOrder: opts.reviewOrder ?? 0,
       status: opts.status ?? "pending",
-      // completed인 경우 completedAt::date가 지정 날짜와 일치하도록 그 날의 UTC
-      // 정오로 고정. PGLite는 naive timestamp의 UTC 날짜 부분을 ::date로 캐스팅하므로
-      // (route는 completedAt::date = today::date로 필터).
+      // completed인 경우 KST 날짜가 지정 날짜와 일치하도록 그 날의 UTC 정오로 고정.
+      // route는 date(completedAt AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Seoul') = today
+      // 로 필터 → UTC 정오(=KST 21:00)는 같은 KST 날짜이므로 경계와 무관하게 안전.
+      // completedAt 명시 시 그 instant를 그대로 사용(KST 00:00–09:00 경계 검증).
       completedAt:
         opts.status === "completed"
-          ? new Date(`${opts.completedOn ?? opts.scheduledDate}T12:00:00Z`)
+          ? opts.completedAt ??
+            new Date(`${opts.completedOn ?? opts.scheduledDate}T12:00:00Z`)
           : null,
     });
 }
@@ -174,6 +188,71 @@ describe("GET /api/reviews", () => {
       scheduledDate: YESTERDAY,
       status: "completed",
       completedOn: TODAY,
+    });
+    auth.setUserId(userId);
+
+    const res = await GET();
+    const json = await res.json();
+    expect(json.completed).toHaveLength(0);
+  });
+
+  // [Boundary] KST 00:00–09:00 완료 건이 completed에 포함 (UTC date 버그 회귀 방지)
+  //
+  // completedAt은 timestamp WITHOUT tz(naive)라 drizzle는 JS Date를 UTC 벽시계로 저장한다.
+  // KST 00:00–09:00 = 전날 15:00Z–23:59Z이므로 naive의 *UTC* 날짜는 전날이 된다.
+  // 구(버그) 표현 `completedAt::date = today::date`는 이 건을 전날로 버킷해 completed에서
+  // 누락했다. route를 date(completedAt AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Seoul')=today로
+  // 고친 뒤에는 올바른 KST 날짜(TODAY)로 잡혀야 한다.
+  //
+  // 기대값은 PGLite(UTC 세션 고정) 실증으로 도출:
+  //   KST TODAY 08:30 = 전날 23:30Z → 신표현 KST=TODAY (match=true), 구표현 ::date=전날(누락).
+  it("[Boundary] KST 00:00–09:00 완료 건이 completed에 포함 (UTC date 버그 회귀)", async () => {
+    const userId = await seedUser();
+    const { taskId } = await seedTask(userId);
+    // 오늘 예정 + 오늘(KST) 08:30 완료. naive 저장값은 전날 23:30 → 구 버그에선 누락되던 케이스.
+    await seedReview(userId, taskId, {
+      scheduledDate: TODAY,
+      status: "completed",
+      reviewOrder: 0,
+      completedAt: kstInstant(TODAY, 8, 30),
+    });
+    auth.setUserId(userId);
+
+    const res = await GET();
+    const json = await res.json();
+    expect(json.completed).toHaveLength(1);
+    expect(json.completed[0].review.scheduledDate).toBe(TODAY);
+  });
+
+  // [Boundary] KST 자정 정각(00:00) 완료 건도 당일 completed에 포함.
+  // 실증: KST TODAY 00:00 = 전날 15:00Z → 신표현 KST=TODAY (match=true).
+  it("[Boundary] KST 자정 정각 완료 건이 completed에 포함", async () => {
+    const userId = await seedUser();
+    const { taskId } = await seedTask(userId);
+    await seedReview(userId, taskId, {
+      scheduledDate: TODAY,
+      status: "completed",
+      reviewOrder: 0,
+      completedAt: kstInstant(TODAY, 0, 0),
+    });
+    auth.setUserId(userId);
+
+    const res = await GET();
+    const json = await res.json();
+    expect(json.completed).toHaveLength(1);
+  });
+
+  // [Boundary] 익일 KST 00:00–09:00 완료 건(= TODAY 15:00Z–23:59Z)은 completed에서 제외.
+  // 구 표현 `completedAt::date`는 UTC 날짜가 TODAY라 잘못 포함했다. 신표현은 KST 익일로 분리.
+  // 실증: KST (TODAY+1) 00:00 = TODAY 15:00Z → 신표현 KST=TODAY+1 (match=false).
+  it("[Boundary] 익일 KST 00:00 완료 건은 completed에서 제외 (UTC date 오포함 버그 회귀)", async () => {
+    const userId = await seedUser();
+    const { taskId } = await seedTask(userId);
+    await seedReview(userId, taskId, {
+      scheduledDate: TODAY,
+      status: "completed",
+      reviewOrder: 0,
+      completedAt: kstInstant(TOMORROW, 0, 0), // = TODAY 15:00Z
     });
     auth.setUserId(userId);
 
