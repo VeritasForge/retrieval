@@ -96,4 +96,23 @@ describe("POST /api/auth/signup", () => {
     expect(rows).toHaveLength(1); // 중복 insert 안 됨
     expect(seedSpy).not.toHaveBeenCalled(); // 중복이면 시드도 안 함
   });
+
+  // [Boundary] Task 4a.0 — production에서는 410 Gone + user INSERT 0 (OTP 선검증 라우트로 대체)
+  it("[Boundary] production → 410 Gone, users INSERT 0", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const res = await POST(
+        signupReq({ email: "prod@test.com", password: "password123", name: "프로드" })
+      );
+      expect(res.status).toBe(410);
+      expect(await res.json()).toEqual({ ok: false });
+
+      // prod에서는 어떤 user도 INSERT되지 않고 시드도 호출되지 않음
+      const rows = await db().select().from(users);
+      expect(rows).toHaveLength(0);
+      expect(seedSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

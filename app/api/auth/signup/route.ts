@@ -6,6 +6,12 @@ import { eq } from "drizzle-orm";
 import { seedDefaultsForUser } from "@/db/seed-defaults";
 
 export async function POST(request: Request) {
+  // Task 4a.0: prod에서는 OTP 선검증 라우트(/signup/start·/signup/verify)로 대체.
+  // 기존 즉시 가입 라우트는 prod에서 차단(410 Gone) — non-prod는 회귀 테스트용으로 유지.
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ ok: false }, { status: 410 });
+  }
+
   const body = await request.json();
   const { email, password, name } = body;
 
