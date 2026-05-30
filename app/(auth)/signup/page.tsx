@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -19,26 +18,42 @@ export default function SignupPage() {
     setLoading(true);
     setError("");
 
-    const formData = new FormData(e.currentTarget);
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-    const name = formData.get("name") as string;
+    const fd = new FormData(e.currentTarget);
+    const email = fd.get("email") as string;
+    const password = fd.get("password") as string;
+    const name = fd.get("name") as string;
 
-    const res = await fetch("/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, name }),
-    });
+    try {
+      const res = await fetch("/api/auth/signup/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, name }),
+      });
 
-    if (!res.ok) {
-      const data = await res.json();
-      setError(data.error || "회원가입에 실패했습니다");
+      if (res.status === 400) {
+        setError("입력값을 확인해주세요");
+        setLoading(false);
+        return;
+      }
+      if (res.status === 403) {
+        setError("요청이 거부되었습니다. 새로고침 후 다시 시도하세요");
+        setLoading(false);
+        return;
+      }
+      if (!res.ok) {
+        setError("잠시 후 다시 시도해주세요");
+        setLoading(false);
+        return;
+      }
+
+      // 200 {ok:true} — enumeration 방지로 신규/기존 동일 응답. 무조건 verify로 진행.
+      sessionStorage.setItem("signupEmail", email); // 비밀번호는 저장 X
+      setLoading(false); // router.push 전 상태 정합성 — 전환 전 버튼 disabled 잔존 방지
+      router.push("/signup/verify");
+    } catch {
+      setError("네트워크 오류. 다시 시도해주세요");
       setLoading(false);
-      return;
     }
-
-    await signIn("credentials", { email, password, redirect: false });
-    router.push("/");
   }
 
   return (

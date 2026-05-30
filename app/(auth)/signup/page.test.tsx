@@ -8,12 +8,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushSpy }),
 }));
 
-// next-auth/react signIn mock — 회원가입 성공 후 자동 로그인
-const { signInSpy } = vi.hoisted(() => ({ signInSpy: vi.fn() }));
-vi.mock("next-auth/react", () => ({
-  signIn: signInSpy,
-}));
-
 // next/link mock
 vi.mock("next/link", () => ({
   __esModule: true,
@@ -36,11 +30,11 @@ function fillAndSubmit(
   fireEvent.click(screen.getByRole("button", { name: /initialize|creating/i }));
 }
 
-/** fetch mock 헬퍼 — ok/status/json 본문 제어. */
-function mockFetch(ok: boolean, body: unknown) {
+/** fetch mock 헬퍼 — status/ok 제어. */
+function mockFetch(status: number, body: unknown = { ok: true }) {
   global.fetch = vi.fn().mockResolvedValue({
-    ok,
-    status: ok ? 200 : 409,
+    ok: status >= 200 && status < 300,
+    status,
     json: () => Promise.resolve(body),
   } as Response);
 }
@@ -48,8 +42,7 @@ function mockFetch(ok: boolean, body: unknown) {
 describe("SignupPage", () => {
   beforeEach(() => {
     pushSpy.mockClear();
-    signInSpy.mockReset();
-    signInSpy.mockResolvedValue(undefined);
+    sessionStorage.clear();
   });
 
   // [Happy] 정상 렌더 — 폼 필드 + 로그인 링크
@@ -62,14 +55,14 @@ describe("SignupPage", () => {
     expect(link.getAttribute("href")).toBe("/login");
   });
 
-  // [Happy] 제출 성공 → /api/auth/signup POST + signIn + router.push("/")
-  it("[Happy] 제출 성공 → signup API 호출 + 자동 로그인 + / 이동", async () => {
-    mockFetch(true, { id: "u1" });
+  // [Happy] 폼 작성+제출 → /signup/start fetch 호출(올바른 body) + 200 → sessionStorage signupEmail 설정 + router.push("/signup/verify")
+  it("[Happy] 제출 성공 → /signup/start 호출 + sessionStorage email 저장 + /signup/verify 이동", async () => {
+    mockFetch(200, { ok: true });
     render(<SignupPage />);
     fillAndSubmit("김철수", "kim@x.com", "abcd1234");
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith("/api/auth/signup", {
+      expect(global.fetch).toHaveBeenCalledWith("/api/auth/signup/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -79,47 +72,58 @@ describe("SignupPage", () => {
         }),
       });
     });
+
     await waitFor(() => {
-      expect(signInSpy).toHaveBeenCalledWith("credentials", {
-        email: "kim@x.com",
-        password: "abcd1234",
-        redirect: false,
-      });
-      expect(pushSpy).toHaveBeenCalledWith("/");
+      expect(sessionStorage.getItem("signupEmail")).toBe("kim@x.com");
+      expect(pushSpy).toHaveBeenCalledWith("/signup/verify");
     });
+
+    // 비밀번호가 sessionStorage에 저장 안 됨 검증
+    expect(sessionStorage.getItem("signupPassword")).toBeNull();
   });
 
-  // [Error] API가 ok=false + error 본문 → 해당 에러 메시지 표시 + signIn/push 미호출
-  it("[Error] signup 실패(서버 error 본문) → 서버 메시지 표시 + 이동 안 함", async () => {
-    mockFetch(false, { error: "이미 사용 중인 이메일입니다" });
+  // [Boundary] 400 → "입력값을 확인해주세요" 표시, push 안 함
+  it("[Boundary] 400 응답 → '입력값을 확인해주세요' 표시 + push 미호출", async () => {
+    mockFetch(400);
+    render(<SignupPage />);
+    fillAndSubmit();
+
+    expect(await screen.findByText(/입력값을 확인해주세요/)).toBeTruthy();
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("signupEmail")).toBeNull();
+  });
+
+  // [Boundary] 403 → 해당 메시지 표시, push 안 함
+  it("[Boundary] 403 응답 → 거부 메시지 표시 + push 미호출", async () => {
+    mockFetch(403);
     render(<SignupPage />);
     fillAndSubmit();
 
     expect(
-      await screen.findByText(/이미 사용 중인 이메일입니다/)
+      await screen.findByText(/요청이 거부되었습니다\. 새로고침 후 다시 시도하세요/)
     ).toBeTruthy();
-    expect(signInSpy).not.toHaveBeenCalled();
     expect(pushSpy).not.toHaveBeenCalled();
-    // loading 해제 검증 (page.tsx L36 setLoading(false)) — 에러 후 버튼이 다시 활성화.
-    // 라벨이 "creating…"→"initialize"로 복귀하고 disabled가 풀려 재시도 가능.
+    expect(sessionStorage.getItem("signupEmail")).toBeNull();
+  });
+
+  // [Error] 500/!res.ok → "잠시 후 다시 시도해주세요" + loading 해제 + push 미호출
+  it("[Error] 500 응답 → '잠시 후 다시 시도해주세요' 표시 + loading 해제 + push 미호출", async () => {
+    mockFetch(500, {});
+    render(<SignupPage />);
+    fillAndSubmit();
+
+    expect(await screen.findByText(/잠시 후 다시 시도해주세요/)).toBeTruthy();
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("signupEmail")).toBeNull();
+
+    // loading 해제 검증 — 버튼이 initialize 라벨로 복귀 + 활성화
     const btn = screen.getByRole("button", { name: /initialize/i });
     expect(btn.hasAttribute("disabled")).toBe(false);
   });
 
-  // [Boundary] API가 ok=false + error 본문 없음 → 기본 메시지 fallback
-  it("[Boundary] signup 실패(error 본문 없음) → 기본 메시지 fallback", async () => {
-    mockFetch(false, {});
-    render(<SignupPage />);
-    fillAndSubmit();
-
-    expect(await screen.findByText(/회원가입에 실패했습니다/)).toBeTruthy();
-    expect(pushSpy).not.toHaveBeenCalled();
-  });
-
-  // [Boundary] 제출 직후 loading=true → 버튼 disabled + "creating…" 라벨
+  // [Boundary] loading 중 버튼 disabled
   it("[Boundary] 제출 직후 loading 상태 → 버튼 disabled + creating 라벨", async () => {
-    let resolveFetch: (v: { ok: boolean; json: () => Promise<unknown> }) => void =
-      () => {};
+    let resolveFetch!: (v: { ok: boolean; status: number; json: () => Promise<unknown> }) => void;
     global.fetch = vi.fn().mockReturnValue(
       new Promise((resolve) => {
         resolveFetch = resolve;
@@ -131,8 +135,33 @@ describe("SignupPage", () => {
     const btn = await screen.findByRole("button", { name: /creating/i });
     expect(btn.hasAttribute("disabled")).toBe(true);
 
-    // 정리: ok=true로 resolve → signIn + push
-    resolveFetch({ ok: true, json: () => Promise.resolve({}) });
-    await waitFor(() => expect(pushSpy).toHaveBeenCalledWith("/"));
+    // 정리: 200으로 resolve → push 호출
+    resolveFetch({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+    await waitFor(() => expect(pushSpy).toHaveBeenCalledWith("/signup/verify"));
+  });
+
+  // [Error] fetch reject(네트워크) → 에러 메시지 + loading 해제
+  it("[Error] 네트워크 오류(fetch reject) → 에러 메시지 표시 + loading 해제", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("Network Error"));
+    render(<SignupPage />);
+    fillAndSubmit();
+
+    expect(await screen.findByText(/네트워크 오류/)).toBeTruthy();
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    // loading 해제 검증 — 버튼이 initialize 라벨로 복귀 + 활성화
+    const btn = screen.getByRole("button", { name: /initialize/i });
+    expect(btn.hasAttribute("disabled")).toBe(false);
+  });
+
+  // [Error] 비밀번호가 sessionStorage에 저장 안 됨 — 네트워크 에러 시에도
+  it("[Error] 네트워크 에러 후에도 비밀번호가 sessionStorage에 없음", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("Network Error"));
+    render(<SignupPage />);
+    fillAndSubmit("테스트", "test@x.com", "secret1234");
+
+    await screen.findByText(/네트워크 오류/);
+    expect(sessionStorage.getItem("signupPassword")).toBeNull();
+    expect(sessionStorage.getItem("signupEmail")).toBeNull();
   });
 });
