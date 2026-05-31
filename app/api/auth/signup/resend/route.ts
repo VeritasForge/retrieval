@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getClientIp, ipToRateLimitKey } from "@/lib/get-client-ip";
 import { reserveSignupResend } from "@/lib/rate-limit";
-import { generateOtp, hashOtp } from "@/lib/otp";
+import { generateOtp, hashOtp, getOtpPepper, getPepperVersion } from "@/lib/otp";
 import { sendVerificationEmail } from "@/lib/email/send-verification";
 import {
   setAttemptCookie,
@@ -13,15 +13,6 @@ import {
   assertSameOriginJsonRequest,
   SameOriginGuardError,
 } from "@/lib/utils";
-
-const getOtpPepper = (): string => {
-  const p = process.env.OTP_PEPPER;
-  if (!p) throw new Error("OTP_PEPPER required");
-  return p;
-};
-
-const pepperVer = (): number =>
-  Number(process.env.OTP_PEPPER_VERSION ?? 1);
 
 export async function POST(req: Request): Promise<NextResponse> {
   const startMs = Date.now();
@@ -48,7 +39,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const ipKey = ip ? ipToRateLimitKey(ip) : "v4:unknown";
 
   // ④ 새 OTP 생성 (reserveSignupResend 호출 전 준비)
-  const pVer = pepperVer();
+  const pVer = getPepperVersion();
   const code = generateOtp();
   const newOtpHash = hashOtp(code, getOtpPepper(), pVer);
   const newAttemptId = randomUUID();

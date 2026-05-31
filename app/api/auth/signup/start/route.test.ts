@@ -48,6 +48,8 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/otp", () => ({
   generateOtp: vi.fn(() => "123456"),
   hashOtp: vi.fn(() => "hashed-otp-hex"),
+  getOtpPepper: vi.fn(() => "test-pepper"),
+  getPepperVersion: vi.fn(() => 1),
 }));
 
 // send-verification: 기본 true, 시나리오별 제어 가능
@@ -92,6 +94,7 @@ import { users } from "@/db/schema";
 import { notifyAlreadySigned } from "@/lib/email/notify-already-signed";
 import { sendVerificationEmail } from "@/lib/email/send-verification";
 import { preflightSignupStart, reserveSignupStart } from "@/lib/rate-limit";
+import { getOtpPepper } from "@/lib/otp";
 import { attemptCookieName } from "@/lib/auth-session";
 import { POST } from "./route";
 
@@ -395,7 +398,10 @@ describe("POST /api/auth/signup/start", () => {
   it("[Error] OTP_PEPPER 미설정 → 신규 user 경로에서 throw (서버 오류 노출 안 함)", async () => {
     // getOtpPepper는 pepper env가 없으면 throw. 신규 user(=otpHash 생성) 경로에서만
     // 도달하며, 환경설정 누락은 200/403으로 숨기지 않고 그대로 전파되어야 한다.
-    delete process.env.OTP_PEPPER;
+    // @/lib/otp가 mock되어 있으므로, 해당 테스트에서만 getOtpPepper를 실제 동작처럼 throw로 오버라이드한다.
+    vi.mocked(getOtpPepper).mockImplementationOnce(() => {
+      throw new Error("OTP_PEPPER required");
+    });
 
     await expect(POST(makeReq(validBody))).rejects.toThrow("OTP_PEPPER required");
     // 신규 user 판별까지는 진행하므로 preflight는 호출됨, reserve는 미도달

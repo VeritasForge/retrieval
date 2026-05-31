@@ -37,6 +37,8 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/otp", () => ({
   generateOtp: vi.fn(() => "654321"),
   hashOtp: vi.fn(() => "new-otp-hash-hex"),
+  getOtpPepper: vi.fn(() => "test-pepper"),
+  getPepperVersion: vi.fn(() => 1),
 }));
 
 // ── send-verification mock ────────────────────────────────────────────────────
@@ -67,6 +69,7 @@ vi.mock("@/lib/utils", async (importOriginal) => {
 
 import { reserveSignupResend } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "@/lib/email/send-verification";
+import { getOtpPepper } from "@/lib/otp";
 import { attemptCookieName } from "@/lib/auth-session";
 import { enforceMinLatency } from "@/lib/utils";
 import { POST } from "./route";
@@ -294,8 +297,11 @@ describe("POST /api/auth/signup/resend", () => {
     expect(sendVerificationEmail).not.toHaveBeenCalled();
   });
 
-  it("[Error] OTP_PEPPER 미설정 → hashOtp throw → 그대로 전파", async () => {
-    delete process.env.OTP_PEPPER;
+  it("[Error] OTP_PEPPER 미설정 → getOtpPepper throw → 그대로 전파", async () => {
+    // @/lib/otp가 mock되어 있으므로 해당 테스트에서만 getOtpPepper를 throw로 오버라이드한다.
+    vi.mocked(getOtpPepper).mockImplementationOnce(() => {
+      throw new Error("OTP_PEPPER required");
+    });
     setAttemptCookie();
 
     await expect(POST(makeReq())).rejects.toThrow("OTP_PEPPER required");

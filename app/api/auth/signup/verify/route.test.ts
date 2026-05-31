@@ -51,6 +51,8 @@ const otpHolder = vi.hoisted(() => ({
 
 vi.mock("@/lib/otp", () => ({
   verifyOtp: vi.fn(() => otpHolder.valid),
+  getOtpPepper: vi.fn(() => "test-pepper"),
+  getPepperVersion: vi.fn(() => 1),
 }));
 
 // ── enforceMinLatency / assertSameOriginJsonRequest mock ─────────────────────
@@ -89,7 +91,7 @@ import { eq } from "drizzle-orm";
 import { attemptCookieName, sessionCookieName } from "@/lib/auth-session";
 import { enforceMinLatency } from "@/lib/utils";
 import { checkAndRecordSignupIpHourly, checkVerifyAttemptLockout, recordVerifyCodeMismatch } from "@/lib/rate-limit";
-import { verifyOtp } from "@/lib/otp";
+import { verifyOtp, getOtpPepper } from "@/lib/otp";
 import { seedDefaultsForUser } from "@/db/seed-defaults";
 import { POST } from "./route";
 
@@ -586,7 +588,10 @@ describe("POST /api/auth/signup/verify", () => {
   it("[Error] OTP_PEPPER 미설정 → verifyOtp 인자 평가 시 throw 전파(숨기지 않음)", async () => {
     // getOtpPepper는 pepper env가 없으면 throw. 코드 검증 직전(attemptId 일치 통과 후)에만
     // 도달하며, 환경설정 누락은 200/403으로 숨기지 않고 그대로 전파되어야 한다.
-    delete process.env.OTP_PEPPER;
+    // @/lib/otp가 mock되어 있으므로 해당 테스트에서만 getOtpPepper를 throw로 오버라이드한다.
+    vi.mocked(getOtpPepper).mockImplementationOnce(() => {
+      throw new Error("OTP_PEPPER required");
+    });
 
     await insertPending();
     setAttemptCookie();

@@ -7,7 +7,7 @@ import { users } from "@/db/schema";
 import { signupSchema } from "@/lib/validators";
 import { getClientIp, ipToRateLimitKey } from "@/lib/get-client-ip";
 import { preflightSignupStart, reserveSignupStart } from "@/lib/rate-limit";
-import { generateOtp, hashOtp } from "@/lib/otp";
+import { generateOtp, hashOtp, getOtpPepper, getPepperVersion } from "@/lib/otp";
 import { sendVerificationEmail } from "@/lib/email/send-verification";
 import { notifyAlreadySigned } from "@/lib/email/notify-already-signed";
 import {
@@ -26,15 +26,6 @@ const OTP_EXPIRES_MS = 10 * 60 * 1000;
 
 // bcrypt cost factor (OWASP 권장 최솟값). lib에 공유 상수가 없어 route 로컬로 둔다.
 const BCRYPT_COST = 12;
-
-const getOtpPepper = (): string => {
-  const p = process.env.OTP_PEPPER;
-  if (!p) throw new Error("OTP_PEPPER required");
-  return p;
-};
-
-const pepperVer = (): number =>
-  Number(process.env.OTP_PEPPER_VERSION ?? 1);
 
 async function fakeReturn(startMs: number): Promise<NextResponse> {
   const existing = await readAttemptCookie();
@@ -80,7 +71,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   const passwordHash = await bcryptHash(password, BCRYPT_COST);
   const code = generateOtp();
-  const pVer = pepperVer();
+  const pVer = getPepperVersion();
   const otpHash = hashOtp(code, getOtpPepper(), pVer);
   const attemptId = randomUUID();
   const expiresAt = new Date(Date.now() + OTP_EXPIRES_MS);

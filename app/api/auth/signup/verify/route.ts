@@ -9,7 +9,7 @@ import {
   checkVerifyAttemptLockout,
   recordVerifyCodeMismatch,
 } from "@/lib/rate-limit";
-import { verifyOtp } from "@/lib/otp";
+import { verifyOtp, getOtpPepper, getPepperVersion } from "@/lib/otp";
 import { readAttemptCookie, createSessionForUser } from "@/lib/auth-session";
 import { seedDefaultsForUser } from "@/db/seed-defaults";
 import {
@@ -17,14 +17,6 @@ import {
   assertSameOriginJsonRequest,
   SameOriginGuardError,
 } from "@/lib/utils";
-
-const getOtpPepper = (): string => {
-  const p = process.env.OTP_PEPPER;
-  if (!p) throw new Error("OTP_PEPPER required");
-  return p;
-};
-
-const pepperVer = (): number => Number(process.env.OTP_PEPPER_VERSION ?? 1);
 
 // 코드 불일치 누적 strike 한계 — 도달 시 pending DELETE.
 // rate-limit.ts의 VERIFY_ATTEMPT_LIMIT(30일 sliding-window lockout 10회)과는 별개 개념.
@@ -98,7 +90,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     return fail(startMs, "attemptId_mismatch");
   }
 
-  const pver = pepperVer();
+  const pver = getPepperVersion();
   if (!verifyOtp(code, pending.otpHash, getOtpPepper(), pver)) {
     // 코드 불일치: 트랜잭션으로 rate-limit 기록 + attempts++ (또는 strike 한계 시 pending DELETE).
     // next를 트랜잭션 바깥에서 한 번만 계산 → tx 분기와 fail reason이 동일 값을 공유.
