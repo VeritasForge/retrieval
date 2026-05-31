@@ -11,6 +11,7 @@
 import { sql, eq } from "drizzle-orm";
 import { db, type Db, type Tx } from "@/db";
 import { signupRateLimits, pendingSignups } from "@/db/schema";
+import { ATTEMPT_MAX_AGE } from "@/lib/auth-session";
 
 // ──────────────────────────────────────────────
 // 타입
@@ -271,6 +272,91 @@ export async function checkCooldown(emailKey: string): Promise<{ ok: boolean }> 
 
   if (!pending) return { ok: true };
   return { ok: Date.now() - pending.lastSentAt.getTime() >= COOLDOWN_MS };
+}
+
+/**
+ * 회원가입 OTP 재발송 예약: attemptId 쿠키로 pending 조회 → race-safe advisory lock →
+ * 쿨다운·한도 확인 → otpHash·attemptId 갱신 + email 카운터 INSERT.
+ *
+ * 반환:
+ *  - { ok: true, email } : 재발송 가능 + email은 발송 대상 주소
+ *  - { ok: false }       : pending 없음·만료·쿨다운·한도 초과
+ */
+export async function reserveSignupResend(opts: {
+  attemptId: string;
+  ipKey: string;
+  newOtpHash: string;
+  newAttemptId: string;
+  pepperVersion: number;
+}): Promise<{ ok: boolean; email?: string }> {
+  const { attemptId, ipKey, newOtpHash, newAttemptId, pepperVersion } = opts;
+
+  // 1단계: lock 바깥에서 attemptId → emailKey 조회 (lock key 결정용)
+  const [found] = await db
+    .select({ emailKey: pendingSignups.emailKey, email: pendingSignups.email })
+    .from(pendingSignups)
+    .where(eq(pendingSignups.attemptId, attemptId as `${string}-${string}-${string}-${string}-${string}`))
+    .limit(1);
+
+  if (!found) return { ok: false };
+
+  // pending row의 storage-form 이메일 — reserveSignupStart의 `pending:${emailStorage}`와
+  // 동일 lock 키를 잡아 deadlock·lock-miss 방지 (값은 같지만 표현을 명시적으로 통일).
+  const { emailKey } = found;
+  const emailStorage = found.email;
+  const lockKeys = [`email:${emailKey}`, ipKey, `pending:${emailStorage}`];
+
+  return await withSortedAdvisoryLocks(lockKeys, async (tx) => {
+    const now = Date.now();
+
+    // lock 안에서 pending 재검증 (attemptId + emailKey 일치 재확인)
+    const [pending] = await tx
+      .select()
+      .from(pendingSignups)
+      .where(eq(pendingSignups.emailKey, emailKey))
+      .limit(1);
+
+    if (!pending || pending.attemptId !== attemptId) return { ok: false };
+
+    // 만료 확인
+    if (pending.expiresAt.getTime() < now) {
+      await tx.delete(pendingSignups).where(eq(pendingSignups.emailKey, emailKey));
+      return { ok: false };
+    }
+
+    // 재발송 쿨다운 60초
+    if (now - pending.lastSentAt.getTime() < COOLDOWN_MS) return { ok: false };
+
+    // email 일 한도
+    const emailCutoff = new Date(now - 24 * 3600_000);
+    const emailCount = await countSince(tx, `email:${emailKey}`, emailCutoff);
+    if (emailCount >= EMAIL_DAILY_LIMIT) return { ok: false };
+
+    // IP 시간당 한도
+    const ipCutoff = new Date(now - 3600_000);
+    const ipCount = await countSince(tx, ipKey, ipCutoff);
+    if (ipCount >= getIpHourlyLimit()) return { ok: false };
+
+    // pending UPDATE: otpHash·attemptId rotate·lastSentAt 갱신·expiresAt 연장·attempts 리셋
+    // expiresAt은 attempt 쿠키 수명(ATTEMPT_MAX_AGE, 초)과 단일 출처로 묶어 drift 방지.
+    const newExpiresAt = new Date(now + ATTEMPT_MAX_AGE * 1000);
+    await tx
+      .update(pendingSignups)
+      .set({
+        otpHash: newOtpHash,
+        pepperVersion,
+        attemptId: newAttemptId as `${string}-${string}-${string}-${string}-${string}`,
+        lastSentAt: new Date(),
+        expiresAt: newExpiresAt,
+        attempts: 0,
+      })
+      .where(eq(pendingSignups.emailKey, emailKey));
+
+    // email 카운터 INSERT (재발송도 1건으로 카운트)
+    await tx.insert(signupRateLimits).values({ key: `email:${emailKey}` });
+
+    return { ok: true, email: pending.email };
+  });
 }
 
 /**
