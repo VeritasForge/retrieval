@@ -148,6 +148,39 @@ describe("seedDefaultsForUser", () => {
     const ghost = "00000000-0000-0000-0000-000000000000";
     await expect(seedDefaultsForUser(ghost)).rejects.toThrow();
   });
+
+  // [Boundary] tx-aware 원자성 (v9 P0-2 / v10 F-002):
+  // executor=tx로 호출 후 같은 트랜잭션이 롤백되면 seed된 categories/strategies도 함께 취소.
+  // /verify 성공 트랜잭션(users INSERT + seedDefaultsForUser(tx) + pending DELETE)의 atomicity 보장.
+  it("[Boundary] 외부 tx 롤백 시 seed된 categories/strategies도 함께 롤백", async () => {
+    const userId = await seedUser();
+
+    await expect(
+      db().transaction(async (tx) => {
+        // 테스트는 PGLite, prod는 node-postgres 드라이버 — tx의 QueryResultHKT만 다르고
+        // select/insert 표면은 구조적으로 동일. seedDefaultsForUser의 Executor(Db|Tx)는
+        // node-postgres 기준이므로 테스트의 PGLite tx를 명시 캐스트해 전달.
+        await seedDefaultsForUser(
+          userId,
+          tx as unknown as Parameters<typeof seedDefaultsForUser>[1],
+        );
+        // 트랜잭션 강제 롤백
+        throw new Error("forced rollback");
+      }),
+    ).rejects.toThrow("forced rollback");
+
+    // 롤백되었으므로 seed 데이터가 남아있지 않아야 함
+    const cats = await db()
+      .select()
+      .from(categories)
+      .where(eq(categories.userId, userId));
+    const strats = await db()
+      .select()
+      .from(strategies)
+      .where(eq(strategies.userId, userId));
+    expect(cats).toHaveLength(0);
+    expect(strats).toHaveLength(0);
+  });
 });
 
 // ── CLI 엔트리(main + 가드) ───────────────────────────────────────────────

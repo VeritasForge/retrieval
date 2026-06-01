@@ -8,9 +8,14 @@
  */
 
 import { pathToFileURL } from "node:url";
-import { db } from "./index";
+import { db, type Db, type Tx } from "./index";
 import { categories, strategies } from "./schema";
 import { eq } from "drizzle-orm";
+
+// v9 P0-2: db 또는 transaction(tx) 둘 다 받는 executor 타입.
+// /verify 성공 트랜잭션에서 seedDefaultsForUser(userId, tx)로 호출하면 users INSERT와
+// 원자적으로 묶여 롤백 시 seed도 함께 취소됨. CLI/dev는 default(db)로 후방 호환.
+type Executor = Db | Tx;
 
 export const DEFAULT_CATEGORIES = [
   { name: "독서", iconName: "menu_book", colorHex: "10B981", displayOrder: 0 },
@@ -28,19 +33,19 @@ export const DEFAULT_STRATEGIES = [
   { name: "SM-2 (적응형)", type: "sm2" as const, intervals: null },
 ] as const;
 
-export async function seedDefaultsForUser(userId: string) {
-  const existingCats = await db.select().from(categories).where(eq(categories.userId, userId));
+export async function seedDefaultsForUser(userId: string, executor: Executor = db) {
+  const existingCats = await executor.select().from(categories).where(eq(categories.userId, userId));
   if (existingCats.length === 0) {
     for (const cat of DEFAULT_CATEGORIES) {
-      await db.insert(categories).values({ userId, ...cat, isDefault: true });
+      await executor.insert(categories).values({ userId, ...cat, isDefault: true });
     }
     console.log(`Seeded ${DEFAULT_CATEGORIES.length} categories for user ${userId}`);
   }
 
-  const existingStrats = await db.select().from(strategies).where(eq(strategies.userId, userId));
+  const existingStrats = await executor.select().from(strategies).where(eq(strategies.userId, userId));
   if (existingStrats.length === 0) {
     for (const strat of DEFAULT_STRATEGIES) {
-      await db.insert(strategies).values({
+      await executor.insert(strategies).values({
         userId,
         name: strat.name,
         type: strat.type,
