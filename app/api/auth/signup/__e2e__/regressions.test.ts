@@ -7,7 +7,6 @@
  *  2. [Boundary] 이메일 정규화 회귀: Gmail-class dot/+ 변종이 동일 emailKey로 start→verify 흐름 성공
  *  3. [Error]    CSRF guard 회귀: cross-origin Origin → 403 + side-effect 0
  *  4. [Boundary] 세션 발급 실패 fallback 회귀: createSessionForUser throw → loginRequired + users INSERT 성공
- *  5. [Boundary] 기존 라우트 prod 차단 회귀: NODE_ENV=production → POST /api/auth/signup → 410, users 0
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -152,16 +151,14 @@ import { eq } from "drizzle-orm";
 import { attemptCookieName } from "@/lib/auth-session";
 import { normalizeForKeyUse, normalizeForStorageUse } from "@/lib/utils";
 
-// start / verify / legacy route
+// start / verify route
 import { POST as startPOST } from "@/app/api/auth/signup/start/route";
 import { POST as verifyPOST } from "@/app/api/auth/signup/verify/route";
-import { POST as legacyPOST } from "@/app/api/auth/signup/route";
 
 // ── 상수 ──────────────────────────────────────────────────────────────────────
 const BASE_ORIGIN = "http://localhost:3000";
 const START_URL = `${BASE_ORIGIN}/api/auth/signup/start`;
 const VERIFY_URL = `${BASE_ORIGIN}/api/auth/signup/verify`;
-const LEGACY_URL = `${BASE_ORIGIN}/api/auth/signup`;
 
 // ── 헬퍼 ─────────────────────────────────────────────────────────────────────
 
@@ -465,33 +462,5 @@ describe("signup e2e 회귀 묶음", () => {
       .from(pendingSignups)
       .where(eq(pendingSignups.emailKey, normalizeForKeyUse(email)));
     expect(remaining).toHaveLength(0);
-  });
-
-  // ────────────────────────────────────────────────────────────────────────────
-  // 시나리오 5: [Boundary] 기존 라우트 prod 차단 회귀
-  //   NODE_ENV=production 시뮬레이션 → POST /api/auth/signup → 410, users INSERT 0.
-  // ────────────────────────────────────────────────────────────────────────────
-
-  it("[Boundary] 기존 라우트 prod 차단: NODE_ENV=production → 410, users INSERT 0", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    try {
-      const res = await legacyPOST(
-        makeJsonReq(LEGACY_URL, {
-          email: "prod-user@example.com",
-          password: "password123",
-          name: "프로드유저",
-        }),
-      );
-      const json = await res.json();
-
-      expect(res.status).toBe(410);
-      expect(json).toEqual({ ok: false });
-
-      // prod에서는 어떤 user도 INSERT되지 않아야 함
-      const usersInDb = await db().select().from(users);
-      expect(usersInDb).toHaveLength(0);
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });
