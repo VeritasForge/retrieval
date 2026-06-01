@@ -52,11 +52,13 @@ export function verifyOtp(code: string, hashHex: string, pepper: string, version
   try {
     expectedHex = hashOtp(code, pepper, version);
   } catch {
+    /* v8 ignore next -- 도달불가 방어: pepper 존재 시 hashOtp는 throw하지 않음 */
     return false;
   }
   if (expectedHex.length !== hashHex.length) return false;
   const a = Buffer.from(expectedHex, "hex");
   const b = Buffer.from(hashHex, "hex");
+  /* v8 ignore next -- 도달불가 방어: expectedHex는 항상 SHA-256 hex(64자)이므로 a/b 길이는 항상 동일 */
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }

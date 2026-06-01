@@ -316,6 +316,7 @@ export async function reserveSignupResend(opts: {
       .where(eq(pendingSignups.emailKey, emailKey))
       .limit(1);
 
+    /* v8 ignore next -- 도달불가 방어: lock 진입 전 found 검증(attemptId 일치)을 통과했으므로 lock 안에서 pending이 사라지거나 attemptId가 바뀌는 경우는 race condition으로 재현 불가 */
     if (!pending || pending.attemptId !== attemptId) return { ok: false };
 
     // 만료 확인

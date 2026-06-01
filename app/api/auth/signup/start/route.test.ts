@@ -44,13 +44,17 @@ vi.mock("@/lib/rate-limit", () => ({
   })),
 }));
 
-// otp: 결정적 값으로 대체
-vi.mock("@/lib/otp", () => ({
-  generateOtp: vi.fn(() => "123456"),
-  hashOtp: vi.fn(() => "hashed-otp-hex"),
-  getOtpPepper: vi.fn(() => "test-pepper"),
-  getPepperVersion: vi.fn(() => 1),
-}));
+// otp: 결정적 값으로 대체 (importOriginal로 실제 구현 포함 → v8 coverage aggregation 유지)
+vi.mock("@/lib/otp", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/otp")>();
+  return {
+    ...actual,
+    generateOtp: vi.fn(() => "123456"),
+    hashOtp: vi.fn(() => "hashed-otp-hex"),
+    getOtpPepper: vi.fn(() => "test-pepper"),
+    getPepperVersion: vi.fn(() => 1),
+  };
+});
 
 // send-verification: 기본 true, 시나리오별 제어 가능
 const sendHolder = vi.hoisted(() => ({ result: true }));

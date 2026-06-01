@@ -49,11 +49,15 @@ const otpHolder = vi.hoisted(() => ({
   valid: true,
 }));
 
-vi.mock("@/lib/otp", () => ({
-  verifyOtp: vi.fn(() => otpHolder.valid),
-  getOtpPepper: vi.fn(() => "test-pepper"),
-  getPepperVersion: vi.fn(() => 1),
-}));
+vi.mock("@/lib/otp", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/otp")>();
+  return {
+    ...actual,
+    verifyOtp: vi.fn(() => otpHolder.valid),
+    getOtpPepper: vi.fn(() => "test-pepper"),
+    getPepperVersion: vi.fn(() => 1),
+  };
+});
 
 // ── enforceMinLatency / assertSameOriginJsonRequest mock ─────────────────────
 const guardHolder = vi.hoisted(() => ({

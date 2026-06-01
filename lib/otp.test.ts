@@ -88,6 +88,24 @@ describe("hashOtp / verifyOtp", () => {
     expect(verifyOtp("654321", hash, PEPPER, 1)).toBe(false);
   });
 
+  // [Boundary] non-string code → false (covers typeof code !== "string" true branch)
+  it("returns false when code is not a string", () => {
+    const hash = hashOtp("123456", PEPPER, 1);
+    expect(verifyOtp(123456 as unknown as string, hash, PEPPER, 1)).toBe(false);
+  });
+
+  // [Boundary] non-string hashHex → false (covers typeof hashHex !== "string" true branch, code is string)
+  it("returns false when hashHex is not a string", () => {
+    expect(verifyOtp("123456", 42 as unknown as string, PEPPER, 1)).toBe(false);
+  });
+
+  // [Boundary] hashHex shorter than expected HMAC hex (64 chars) → length mismatch → false
+  it("returns false when hashHex has different length than expected HMAC hex", () => {
+    // SHA-256 HMAC produces 64 hex chars. Pass a shorter hashHex to cover the
+    // expectedHex.length !== hashHex.length true branch.
+    expect(verifyOtp("123456", "tooshort", PEPPER, 1)).toBe(false);
+  });
+
   // [Error] hashOtp with a missing pepper throws
   it("throws from hashOtp when pepper is missing", () => {
     expect(() => hashOtp("123456", "", 1)).toThrow("OTP_PEPPER required");

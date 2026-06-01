@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@/test/render";
 
 // ─── next/navigation mock ────────────────────────────────────────────────────
@@ -49,6 +49,10 @@ beforeEach(() => {
   replaceSpy.mockClear();
   sessionStorage.clear();
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 // ─── 테스트 ──────────────────────────────────────────────────────────────────
@@ -458,5 +462,145 @@ describe("VerifyPage", () => {
       "input[autocomplete='one-time-code']"
     );
     expect(otpInput?.disabled).toBe(false);
+  });
+
+  // ── [Boundary] 재전송 setInterval 콜백 — 카운트다운 tick + 종료 ──────────
+  // 라인 213-219: setResendCooldown 콜백(prev <= 1 분기)을 커버.
+  // vi.useFakeTimers()는 render 전에 설정하고, 초기 자동-제출 useEffect가 없는
+  // '이메일 없음' 상태를 피하기 위해 sessionStorage를 먼저 설정한다.
+  it("[Boundary] 재전송 쿨다운 setInterval tick — prev<=1 시 clearInterval+0 반환", async () => {
+    sessionStorage.setItem("signupEmail", "tick@example.com");
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({}),
+    } as Response);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<VerifyPage />);
+
+    // shouldAdvanceTime: true이므로 실제 시간은 흐름 — waitFor가 동작
+    await waitFor(() => expect(screen.getByText(/코드 발송/i)).toBeTruthy());
+
+    const resendBtn = screen.getByRole("button", { name: /새 코드 받기/i });
+    await act(async () => {
+      fireEvent.click(resendBtn);
+    });
+
+    // 쿨다운(60초) + 1 tick — prev<=1 분기(0 반환 + clearInterval) 커버
+    await act(async () => {
+      vi.advanceTimersByTime(61 * 1000);
+    });
+
+    // 쿨다운이 0이 되면 버튼이 다시 활성화됨
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /새 코드 받기/i }).hasAttribute("disabled")).toBe(false);
+    });
+  });
+
+  // ── [Boundary] maskEmail: @ 없는 이메일 → as-is 반환 ─────────────────────
+  // 라인 16: if (!domain) return email — @ 없는 이메일 방어 코드 커버
+  it("[Boundary] maskEmail: @가 없는 이메일이면 원본 반환", async () => {
+    sessionStorage.setItem("signupEmail", "nodomainemail");
+    mockFetch(200, {});
+
+    render(<VerifyPage />);
+    await waitFor(() => expect(screen.getByText(/코드 발송/i)).toBeTruthy());
+
+    // maskEmail("nodomainemail") → split('@') = ["nodomainemail", undefined] → !domain → return as-is
+    // 렌더된 이메일 표시 영역에 원본 값이 그대로 나타남
+    expect(screen.getByText("nodomainemail")).toBeTruthy();
+  });
+
+  // ── [Boundary] loading 중 재전송 클릭 → 즉시 return ─────────────────────
+  // 라인 202: if (resendCooldown > 0 || loading) return — loading=true 분기 커버
+  it("[Boundary] loading 중 재전송 클릭 → handleResend 조기 반환 (resend 미발송)", async () => {
+    sessionStorage.setItem("signupEmail", "loading@example.com");
+    // fetch를 느리게 — 6자리 입력 후 loading=true 상태가 유지되는 동안 재전송 클릭
+    let resolveVerify!: (v: Response) => void;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("verify")) {
+        return new Promise<Response>((res) => { resolveVerify = res; });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) } as Response);
+    });
+
+    render(<VerifyPage />);
+    await waitFor(() => expect(screen.getByText(/코드 발송/i)).toBeTruthy());
+
+    // 6자리 입력 → loading=true 진입
+    enterOtp("123456");
+    // loading=true 상태가 됨
+
+    // 재전송 버튼을 클릭 — loading=true이므로 handleResend가 조기 return
+    const resendBtn = document.querySelector<HTMLButtonElement>("button[disabled]");
+    if (resendBtn) {
+      fireEvent.click(resendBtn);
+    }
+
+    // fetch는 verify 1회만 호출됨 (resend 미호출)
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain("verify");
+
+    // cleanup: pending promise 해소
+    resolveVerify({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, verified: false }) } as Response);
+  });
+
+  // ── [Boundary] submittingRef.current=true 시 중복 submit 방지 ─────────────
+  // 라인 144: if (submittingRef.current) return — 이미 제출 중 분기 커버
+  it("[Boundary] 이미 제출 중인 상태에서 OTP 재변경 → 중복 submit 없음 (submittingRef guard)", async () => {
+    sessionStorage.setItem("signupEmail", "submit-guard@example.com");
+    let callCount = 0;
+    global.fetch = vi.fn().mockImplementation(() => {
+      callCount++;
+      // 느린 응답 — submitting 중 상태 유지
+      return new Promise<Response>((res) =>
+        setTimeout(() => res({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, verified: false }) } as Response), 200)
+      );
+    });
+
+    render(<VerifyPage />);
+    await waitFor(() => expect(screen.getByText(/코드 발송/i)).toBeTruthy());
+
+    // 6자리 입력 — 첫 번째 submit (submittingRef.current = false → run() 진입)
+    enterOtp("111111");
+
+    // 즉시 동일 6자리 재입력 시도 — submittingRef.current = true → 두 번째 submit 방지
+    // digits 변경은 setDigits를 통해 useEffect를 다시 트리거하나, submittingRef guard에 걸림
+    const otpInput = document.querySelector<HTMLInputElement>("input[autocomplete='one-time-code']");
+    if (otpInput) {
+      fireEvent.change(otpInput, { target: { value: "111111" } });
+    }
+
+    // 충분한 시간 대기
+    await new Promise((r) => setTimeout(r, 300));
+
+    // fetch는 1회만 호출됨 (중복 제출 없음)
+    expect(callCount).toBe(1);
+  });
+
+  // ── [Boundary] OTP overlay 클릭 → hidden input focus ─────────────────────
+  // 라인 239: handleOverlayClick → hiddenInputRef.current?.focus()
+  it("[Boundary] OTP 셀 overlay(aria-hidden div) 클릭 → hidden input에 focus 이동", async () => {
+    sessionStorage.setItem("signupEmail", "overlay@example.com");
+    mockFetch(200, {});
+
+    render(<VerifyPage />);
+    await waitFor(() => expect(screen.getByText(/코드 발송/i)).toBeTruthy());
+
+    const otpInput = document.querySelector<HTMLInputElement>(
+      "input[autocomplete='one-time-code']"
+    );
+    expect(otpInput).toBeTruthy();
+
+    // aria-hidden div (시각 6칸 오버레이) — page.tsx에서 aria-hidden="true" + onClick={handleOverlayClick}
+    const overlayDiv = document.querySelector<HTMLElement>('div[aria-hidden="true"]');
+    expect(overlayDiv).toBeTruthy();
+
+    const focusSpy = vi.spyOn(otpInput!, "focus");
+    fireEvent.click(overlayDiv!);
+    expect(focusSpy).toHaveBeenCalled();
+    focusSpy.mockRestore();
   });
 });

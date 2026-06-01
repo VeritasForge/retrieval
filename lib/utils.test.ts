@@ -1,5 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { today, addDays, daysBetween, isPast, formatDate, getKstDayOfWeek } from "./utils";
+import {
+  today,
+  addDays,
+  daysBetween,
+  isPast,
+  formatDate,
+  getKstDayOfWeek,
+  normalizeForStorageUse,
+  normalizeForKeyUse,
+  _resetGmailClassCache,
+  enforceMinLatency,
+  SameOriginGuardError,
+  assertSameOriginJsonRequest,
+  _resetAppHostsCache,
+} from "./utils";
 
 describe("KST timezone utils", () => {
   beforeEach(() => {
@@ -126,5 +140,338 @@ describe("KST timezone utils", () => {
     // [Error] — pure function이며 외부 IO 부재. 산술 함수로 invalid 입력은
     // 호출 측 책임 (statistics 라우트에서 today() 결과만 전달, 형식 보장).
     // CLAUDE.md TDD 규칙의 "외부 호출/IO 부재로 예외 케이스 없음" 예외 적용.
+  });
+});
+
+// ===== Task 0.2: normalizeForStorageUse + normalizeForKeyUse =====
+// [Error] 케이스 N/A — 순수 문자열 정규화 함수, 외부 IO/throw 분기 없음.
+// CLAUDE.md TDD 규칙의 "외부 호출/IO 부재로 예외 케이스 없음" 예외 적용.
+describe("normalizeForStorageUse() / normalizeForKeyUse()", () => {
+  const originalGmailEnv = process.env.GMAIL_CLASS_DOMAINS;
+
+  beforeEach(() => {
+    // 각 테스트 시작 시 env 와 cache를 깨끗하게.
+    delete process.env.GMAIL_CLASS_DOMAINS;
+    _resetGmailClassCache();
+  });
+
+  afterEach(() => {
+    if (originalGmailEnv === undefined) delete process.env.GMAIL_CLASS_DOMAINS;
+    else process.env.GMAIL_CLASS_DOMAINS = originalGmailEnv;
+    _resetGmailClassCache();
+  });
+
+  // [Happy]
+  it("[Happy] normalizeForStorageUse trims and lowercases", () => {
+    expect(normalizeForStorageUse("  User@X.Com  ")).toBe("user@x.com");
+  });
+
+  // [Boundary]
+  it("[Boundary] normalizeForStorageUse preserves dots and plus tag", () => {
+    expect(normalizeForStorageUse("u.s.e.r+tag@gmail.com")).toBe(
+      "u.s.e.r+tag@gmail.com",
+    );
+  });
+
+  // [Happy]
+  it("[Happy] normalizeForKeyUse strips dots and plus tag for gmail", () => {
+    expect(normalizeForKeyUse("u.s.e.r+spam@Gmail.com")).toBe("user@gmail.com");
+  });
+
+  // [Boundary]
+  it("[Boundary] normalizeForKeyUse keeps dots/plus for non-gmail", () => {
+    expect(normalizeForKeyUse("U.ser+x@naver.com")).toBe("u.ser+x@naver.com");
+  });
+
+  // [Boundary]
+  it("[Boundary] normalizeForKeyUse treats googlemail.com as gmail class", () => {
+    expect(normalizeForKeyUse("a.b@googlemail.com")).toBe("ab@googlemail.com");
+  });
+
+  // [Boundary] custom env list
+  it("[Boundary] custom GMAIL_CLASS_DOMAINS env overrides default", () => {
+    process.env.GMAIL_CLASS_DOMAINS = "custom.com";
+    _resetGmailClassCache();
+    expect(normalizeForKeyUse("a.b@custom.com")).toBe("ab@custom.com");
+    // gmail.com no longer in class
+    expect(normalizeForKeyUse("a.b@gmail.com")).toBe("a.b@gmail.com");
+  });
+
+  // [Boundary] missing local or domain
+  it("[Boundary] missing @ — returns storage form as-is", () => {
+    expect(normalizeForKeyUse("noatsign")).toBe("noatsign");
+  });
+
+  // [Boundary] empty local part
+  it("[Boundary] empty local part — returns storage form as-is", () => {
+    expect(normalizeForKeyUse("@gmail.com")).toBe("@gmail.com");
+  });
+
+  // [Boundary] empty domain part
+  it("[Boundary] empty domain part — returns storage form as-is", () => {
+    expect(normalizeForKeyUse("user@")).toBe("user@");
+  });
+
+  // [Boundary] cache hit path (call twice — second uses cached Set)
+  it("[Boundary] cache returns same domain set on repeated calls", () => {
+    expect(normalizeForKeyUse("a.b@gmail.com")).toBe("ab@gmail.com");
+    // second call — hits cached branch
+    expect(normalizeForKeyUse("c.d+x@gmail.com")).toBe("cd@gmail.com");
+  });
+});
+
+// ===== Task 0.3: enforceMinLatency =====
+// [Error] 케이스 N/A — Promise/setTimeout만 사용, throw 분기 없음.
+describe("enforceMinLatency()", () => {
+  // [Happy]
+  it("[Happy] waits until floor when elapsed < floor", async () => {
+    const start = Date.now();
+    await enforceMinLatency(start, 200, 0);
+    const elapsed = Date.now() - start;
+    // Node setTimeout may fire ~1ms early in some envs; allow ≥195ms.
+    expect(elapsed).toBeGreaterThanOrEqual(195);
+  });
+
+  // [Boundary]
+  it("[Boundary] no-op when elapsed >= floor", async () => {
+    const fakeStart = Date.now() - 1000;
+    const t0 = Date.now();
+    await enforceMinLatency(fakeStart, 200, 0);
+    const wait = Date.now() - t0;
+    expect(wait).toBeLessThan(50);
+  });
+
+  // [Boundary] default floor from env var (RATE_LIMIT_TIMING_FLOOR_MS)
+  it("[Boundary] respects RATE_LIMIT_TIMING_FLOOR_MS env default", async () => {
+    const originalEnv = process.env.RATE_LIMIT_TIMING_FLOOR_MS;
+    process.env.RATE_LIMIT_TIMING_FLOOR_MS = "150";
+    try {
+      const start = Date.now();
+      // Don't pass floorMs — picks from env default.
+      await enforceMinLatency(start, undefined as unknown as number, 0);
+      const elapsed = Date.now() - start;
+      // Node setTimeout may fire ~1ms early in some envs; allow ≥145ms.
+      expect(elapsed).toBeGreaterThanOrEqual(145);
+    } finally {
+      if (originalEnv === undefined) delete process.env.RATE_LIMIT_TIMING_FLOOR_MS;
+      else process.env.RATE_LIMIT_TIMING_FLOOR_MS = originalEnv;
+    }
+  });
+
+  // [Boundary] jitter is bounded — with jitter=50, total delay <= floor+50+slack
+  it("[Boundary] jitter adds at most jitterMs to floor", async () => {
+    const start = Date.now();
+    await enforceMinLatency(start, 100, 50);
+    const elapsed = Date.now() - start;
+    expect(elapsed).toBeGreaterThanOrEqual(100);
+    expect(elapsed).toBeLessThan(100 + 50 + 100); // 100 slack for CI
+  });
+
+  // [Boundary] floorMs default param (no arg + RATE_LIMIT_TIMING_FLOOR_MS unset) → uses 800 fallback
+  it("[Boundary] default 800ms floor when floorMs omitted and env unset", async () => {
+    const originalEnv = process.env.RATE_LIMIT_TIMING_FLOOR_MS;
+    delete process.env.RATE_LIMIT_TIMING_FLOOR_MS;
+    try {
+      // Pass startMs well in the past so the function no-ops immediately — avoids 800ms wait.
+      const fakeStart = Date.now() - 2000;
+      const t0 = Date.now();
+      // No floorMs arg → default = Number(undefined ?? 800) = 800; elapsed>floor → no-op
+      await enforceMinLatency(fakeStart);
+      expect(Date.now() - t0).toBeLessThan(50);
+    } finally {
+      if (originalEnv === undefined) delete process.env.RATE_LIMIT_TIMING_FLOOR_MS;
+      else process.env.RATE_LIMIT_TIMING_FLOOR_MS = originalEnv;
+    }
+  });
+});
+
+// ===== Task 0.4: assertSameOriginJsonRequest =====
+describe("assertSameOriginJsonRequest()", () => {
+  const originalAppHosts = process.env.APP_HOSTS;
+
+  beforeEach(() => {
+    delete process.env.APP_HOSTS;
+    _resetAppHostsCache();
+  });
+
+  afterEach(() => {
+    if (originalAppHosts === undefined) delete process.env.APP_HOSTS;
+    else process.env.APP_HOSTS = originalAppHosts;
+    _resetAppHostsCache();
+  });
+
+  // [Happy]
+  it("[Happy] same-origin JSON POST passes with default APP_HOSTS", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      origin: "http://localhost:3000",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+  });
+
+  // [Happy]
+  it("[Happy] Content-Type with charset parameter passes", () => {
+    const headers = new Headers({
+      "content-type": "application/json; charset=utf-8",
+      origin: "http://localhost:3000",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+  });
+
+  // [Boundary] Referer fallback when Origin absent
+  it("[Boundary] Origin missing + Referer same-origin passes", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      referer: "http://localhost:3000/api/auth/signup/start",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+  });
+
+  // [Boundary] custom APP_HOSTS
+  it("[Boundary] custom APP_HOSTS env list allows configured host", () => {
+    process.env.APP_HOSTS = "app.example.com";
+    _resetAppHostsCache();
+    const headers = new Headers({
+      "content-type": "application/json",
+      origin: "https://app.example.com",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+  });
+
+  // [Boundary] cache hit on repeated call
+  it("[Boundary] appHosts cache hit on repeated call", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      origin: "http://localhost:3000",
+    });
+    // second call — exercises the cached-set branch
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+    expect(() => assertSameOriginJsonRequest({ headers })).not.toThrow();
+  });
+
+  // [Error] cross-origin Origin
+  it("[Error] cross-origin Origin throws SameOriginGuardError (origin mismatch)", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      origin: "http://evil.example.com",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("origin mismatch");
+    }
+  });
+
+  // [Error] cross-origin Referer (when Origin absent)
+  it("[Error] cross-origin Referer throws SameOriginGuardError (referer mismatch)", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      referer: "http://evil.example.com/path",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("referer mismatch");
+    }
+  });
+
+  // [Error] text/plain content-type
+  it("[Error] text/plain content-type throws (invalid content-type)", () => {
+    const headers = new Headers({
+      "content-type": "text/plain",
+      origin: "http://localhost:3000",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("invalid content-type");
+    }
+  });
+
+  // [Error] form-encoded content-type
+  it("[Error] application/x-www-form-urlencoded throws (invalid content-type)", () => {
+    const headers = new Headers({
+      "content-type": "application/x-www-form-urlencoded",
+      origin: "http://localhost:3000",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("invalid content-type");
+    }
+  });
+
+  // [Error] missing both Origin and Referer
+  it("[Error] missing both Origin and Referer throws (missing origin and referer)", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("missing origin and referer");
+    }
+  });
+
+  // [Error] missing content-type header entirely
+  it("[Error] missing content-type header throws (invalid content-type)", () => {
+    const headers = new Headers({
+      origin: "http://localhost:3000",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("invalid content-type");
+    }
+  });
+
+  // [Error] malformed Origin URL (safeUrl returns null)
+  it("[Error] malformed Origin URL throws (origin mismatch)", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      origin: "not-a-url",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("origin mismatch");
+    }
+  });
+
+  // [Error] malformed Referer URL (safeUrl returns null, no Origin)
+  it("[Error] malformed Referer URL throws (referer mismatch)", () => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      referer: "not-a-url",
+    });
+    expect(() => assertSameOriginJsonRequest({ headers })).toThrow(
+      SameOriginGuardError,
+    );
+    try {
+      assertSameOriginJsonRequest({ headers });
+    } catch (e) {
+      expect((e as Error).message).toBe("referer mismatch");
+    }
   });
 });

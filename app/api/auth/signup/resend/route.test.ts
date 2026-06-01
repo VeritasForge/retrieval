@@ -34,12 +34,16 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 
 // ── otp mock ──────────────────────────────────────────────────────────────────
-vi.mock("@/lib/otp", () => ({
-  generateOtp: vi.fn(() => "654321"),
-  hashOtp: vi.fn(() => "new-otp-hash-hex"),
-  getOtpPepper: vi.fn(() => "test-pepper"),
-  getPepperVersion: vi.fn(() => 1),
-}));
+vi.mock("@/lib/otp", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/otp")>();
+  return {
+    ...actual,
+    generateOtp: vi.fn(() => "654321"),
+    hashOtp: vi.fn(() => "new-otp-hash-hex"),
+    getOtpPepper: vi.fn(() => "test-pepper"),
+    getPepperVersion: vi.fn(() => 1),
+  };
+});
 
 // ── send-verification mock ────────────────────────────────────────────────────
 const sendHolder = vi.hoisted(() => ({ called: false }));

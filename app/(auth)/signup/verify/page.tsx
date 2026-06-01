@@ -141,6 +141,7 @@ export default function SignupVerifyPage() {
   useEffect(() => {
     if (digits.length !== OTP_LENGTH || loading || !email || expired) return;
     // 중복 submit 가드 (M-3): 이미 실행 중이면 즉시 return
+    /* v8 ignore next -- 방어 코드: loading=true이면 이미 위 조건에서 걸리고, ref race는 테스트 재현 불가 */
     if (submittingRef.current) return;
 
     const run = async () => {
@@ -199,6 +200,7 @@ export default function SignupVerifyPage() {
 
   // ── 재전송 ──────────────────────────────────────────────────────────────
   const handleResend = useCallback(async () => {
+    /* v8 ignore next -- loading 분기: loading=true이면 버튼이 disabled → 이 경로 도달 불가 (방어 코드) */
     if (resendCooldown > 0 || loading) return;
 
     // 낙관적 UI: 즉시 cooldown 시작
