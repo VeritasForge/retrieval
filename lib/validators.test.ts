@@ -7,6 +7,7 @@ import {
   createStrategySchema,
   completeReviewSchema,
   signupSchema,
+  verifySchema,
 } from "./validators";
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
@@ -263,22 +264,69 @@ describe("completeReviewSchema", () => {
 });
 
 describe("signupSchema", () => {
-  // [Happy]
-  it("[Happy] 유효한 가입 입력을 통과시킨다", () => {
-    const data = { email: "user@example.com", password: "password123", name: "홍길동" };
-    const result = signupSchema.safeParse(data);
+  // [Happy] transform으로 emailRaw + emailStorage + emailKey가 동시에 산출됨 (Task 0.5)
+  it("[Happy] 유효 입력 transform → emailRaw + emailStorage + emailKey 동시 산출", () => {
+    const result = signupSchema.safeParse({
+      email: "User+a@Gmail.com",
+      password: "longEnough1",
+      name: "x",
+    });
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data).toEqual(data);
+    if (result.success) {
+      expect(result.data.emailRaw).toBe("User+a@Gmail.com");
+      expect(result.data.emailStorage).toBe("user+a@gmail.com");
+      expect(result.data.emailKey).toBe("user@gmail.com");
+      expect(result.data.password).toBe("longEnough1");
+      expect(result.data.name).toBe("x");
+    }
   });
 
-  // [Boundary] password 정확히 8자 (min 경계), name 50자 (max 경계)
-  it("[Boundary] password 8자 + name 50자 통과", () => {
+  // [Boundary] password 정확히 8자 PASS
+  it("[Boundary] password 8자(min 경계) 통과", () => {
     const result = signupSchema.safeParse({
       email: "u@e.co",
       password: "12345678",
-      name: "n".repeat(50),
+      name: "n",
     });
     expect(result.success).toBe(true);
+  });
+
+  // [Boundary] password 7자 FAIL (min 8 미만)
+  it("[Boundary] password 7자면 실패 (min 8 미만)", () => {
+    const result = signupSchema.safeParse({
+      email: "user@example.com",
+      password: "1234567",
+      name: "홍길동",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  // [Boundary] name 1자 PASS (min 경계), name 50자 (max 경계)
+  it("[Boundary] name 1자 + 50자(max 경계) 통과", () => {
+    expect(
+      signupSchema.safeParse({
+        email: "u@e.co",
+        password: "12345678",
+        name: "x",
+      }).success,
+    ).toBe(true);
+    expect(
+      signupSchema.safeParse({
+        email: "u@e.co",
+        password: "12345678",
+        name: "n".repeat(50),
+      }).success,
+    ).toBe(true);
+  });
+
+  // [Boundary] name 빈 문자열 (min 1 위반)
+  it("[Boundary] name 0자면 실패 (min 1 미만)", () => {
+    const result = signupSchema.safeParse({
+      email: "user@example.com",
+      password: "password123",
+      name: "",
+    });
+    expect(result.success).toBe(false);
   });
 
   // [Error] email 형식 불일치
@@ -291,26 +339,6 @@ describe("signupSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  // [Error] password 7자 (min 8 미만)
-  it("[Error] password가 7자면 실패 (min 8 미만)", () => {
-    const result = signupSchema.safeParse({
-      email: "user@example.com",
-      password: "1234567",
-      name: "홍길동",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  // [Error] name 빈 문자열 (min 1 위반)
-  it("[Error] name이 빈 문자열이면 실패 (min 1 미만)", () => {
-    const result = signupSchema.safeParse({
-      email: "user@example.com",
-      password: "password123",
-      name: "",
-    });
-    expect(result.success).toBe(false);
-  });
-
   // [Error] name 51자 (max 50 초과)
   it("[Error] name이 51자면 실패 (max 50 초과)", () => {
     const result = signupSchema.safeParse({
@@ -318,6 +346,40 @@ describe("signupSchema", () => {
       password: "password123",
       name: "n".repeat(51),
     });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("verifySchema", () => {
+  // [Happy] transform → emailStorage + emailKey + code (Task 0.5)
+  it("[Happy] 유효 입력 transform → emailStorage + emailKey + code 산출", () => {
+    const result = verifySchema.safeParse({
+      email: "User+a@Gmail.com",
+      code: "123456",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.emailStorage).toBe("user+a@gmail.com");
+      expect(result.data.emailKey).toBe("user@gmail.com");
+      expect(result.data.code).toBe("123456");
+    }
+  });
+
+  // [Boundary] Gmail-class 변종이 동일 emailKey 산출 (foo.bar+tag@gmail.com & FOOBAR@googlemail.com → foobar@*)
+  it("[Boundary] Gmail-class 변종은 동일 emailKey 산출", () => {
+    const r1 = verifySchema.safeParse({ email: "Foo.Bar+tag@gmail.com", code: "000000" });
+    const r2 = verifySchema.safeParse({ email: "FOOBAR@gmail.com", code: "000000" });
+    expect(r1.success).toBe(true);
+    expect(r2.success).toBe(true);
+    if (r1.success && r2.success) {
+      expect(r1.data.emailKey).toBe("foobar@gmail.com");
+      expect(r2.data.emailKey).toBe("foobar@gmail.com");
+    }
+  });
+
+  // [Error] missing code → reject
+  it("[Error] code 누락 시 실패", () => {
+    const result = verifySchema.safeParse({ email: "u@e.co" });
     expect(result.success).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeForStorageUse, normalizeForKeyUse } from "@/lib/utils";
 
 export const createTaskSchema = z.object({
   categoryId: z.string().uuid(),
@@ -24,8 +25,28 @@ export const completeReviewSchema = z.object({
   rating: z.number().int().min(0).max(3).optional(),
 });
 
-export const signupSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
-  name: z.string().min(1).max(50),
-});
+// Task 0.5: signupSchema + verifySchema transform → emailRaw/emailStorage/emailKey 산출
+export const signupSchema = z
+  .object({
+    email: z.string().email(),
+    password: z.string().min(8),
+    name: z.string().min(1).max(50),
+  })
+  .transform(({ email, password, name }) => ({
+    emailRaw: email,
+    emailStorage: normalizeForStorageUse(email),
+    emailKey: normalizeForKeyUse(email),
+    password,
+    name,
+  }));
+
+export const verifySchema = z
+  .object({
+    email: z.string().email(),
+    code: z.string(),
+  })
+  .transform(({ email, code }) => ({
+    emailStorage: normalizeForStorageUse(email),
+    emailKey: normalizeForKeyUse(email),
+    code,
+  }));

@@ -51,18 +51,18 @@ describe("verifyCredentials", () => {
     expect(result).toBeNull();
   });
 
-  // [Boundary] dev 환경 + test@test.com → bcrypt 우회하고 즉시 user 반환
-  it("[Boundary] dev 환경 + test@test.com → 비밀번호 무관하게 user 반환 (임시 우회)", async () => {
+  // [Error] dev 환경 + test@test.com이어도 bcrypt 실패 시 null (bypass 제거 회귀 — Task 0.1)
+  // 기존 dev 우회 코드(NODE_ENV==="development" && email==="test@test.com" → user 즉시 반환)가
+  // 제거되었음을 보장. dev/prod 모두 동일하게 bcrypt 결과만으로 인증 판정.
+  it("[Error] dev 환경 + test@test.com + 틀린 비밀번호 → null (bypass 제거 회귀)", async () => {
     vi.stubEnv("NODE_ENV", "development");
     const passwordHash = await hash("real-password", 10);
-    const [inserted] = await db()
+    await db()
       .insert(users)
-      .values({ email: "test@test.com", name: "테스트", passwordHash })
-      .returning();
+      .values({ email: "test@test.com", name: "테스트", passwordHash });
 
-    // 틀린 비밀번호여도 dev 우회로 통과
     const result = await verifyCredentials("test@test.com", "wrong-password");
-    expect(result).toEqual({ id: inserted.id, email: "test@test.com", name: "테스트" });
+    expect(result).toBeNull();
   });
 
   // [Boundary] production 환경 + test@test.com → 우회 안 됨 → 실제 compare 적용
@@ -86,5 +86,22 @@ describe("verifyCredentials", () => {
 
     const result = await verifyCredentials("b@test.com", "wrong-password");
     expect(result).toBeNull();
+  });
+
+  // [Boundary] 이메일 정규화 회귀 (v9 P0-1 Task 0.1a)
+  // 가입 시 lower(trim)된 email로 저장된 user는 mixed-case·whitespace 로그인 입력에도 인증 성공
+  it("[Boundary] mixed-case 입력도 정규화 후 lookup → user 반환", async () => {
+    const passwordHash = await hash("pw1234567", 10);
+    const [inserted] = await db()
+      .insert(users)
+      .values({ email: "foo@bar.com", name: "유저F", passwordHash })  // 저장은 storage form
+      .returning();
+
+    const r1 = await verifyCredentials("Foo@Bar.com", "pw1234567");
+    const r2 = await verifyCredentials("FOO@BAR.COM", "pw1234567");
+    const r3 = await verifyCredentials("  foo@bar.com  ", "pw1234567");
+    expect(r1).toEqual({ id: inserted.id, email: "foo@bar.com", name: "유저F" });
+    expect(r2).toEqual({ id: inserted.id, email: "foo@bar.com", name: "유저F" });
+    expect(r3).toEqual({ id: inserted.id, email: "foo@bar.com", name: "유저F" });
   });
 });
