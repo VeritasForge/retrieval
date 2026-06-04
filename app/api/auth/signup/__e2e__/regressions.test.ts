@@ -30,6 +30,14 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// ── next/server after() mock ─────────────────────────────────────────────────
+// start/resend 라우트는 이메일 발송을 after()로 응답 후 처리한다. e2e에도 request scope가
+// 없으므로 after를 콜백 동기 실행으로 stub한다. NextResponse는 보존.
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: (cb: () => unknown) => { void cb(); } };
+});
+
 // ── next-auth/jwt mock ──────────────────────────────────────────────────────
 vi.mock("next-auth/jwt", () => ({
   encode: vi.fn(async () => "mock-session-token"),

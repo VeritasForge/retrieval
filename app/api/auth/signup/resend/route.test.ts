@@ -20,6 +20,14 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// ── next/server after() mock ─────────────────────────────────────────────────
+// resend 라우트는 이메일 발송을 after()로 응답 후 처리한다. 단위 테스트에는 request scope가
+// 없으므로 after를 콜백 동기 실행으로 stub해 발송 호출을 검증 가능하게 한다. NextResponse는 보존.
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: (cb: () => unknown) => { void cb(); } };
+});
+
 // ── rate-limit mock ───────────────────────────────────────────────────────────
 const rateLimitHolder = vi.hoisted(() => ({
   resendOk: true,

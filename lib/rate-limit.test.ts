@@ -27,7 +27,6 @@ import {
   checkVerifyAttemptLockout,
   recordVerifyCodeMismatch,
   checkAndRecordSignupIpHourly,
-  checkCooldown,
   checkDailyLimitForNotify,
   reserveSignupResend,
 } from "./rate-limit";
@@ -484,54 +483,6 @@ describe("checkAndRecordSignupIpHourly", () => {
       transaction: () => Promise.reject(new Error("db down")),
     };
     await expect(checkAndRecordSignupIpHourly(IP_KEY)).rejects.toThrow("db down");
-  });
-});
-
-// ══════════════════════════════════════════════
-// checkCooldown
-// ══════════════════════════════════════════════
-describe("checkCooldown", () => {
-  const EMAIL_KEY = "user@example.com";
-
-  // [Happy] pending 없음 → cooldown 없음 → {ok: true}
-  it("[Happy] pending 없음 → {ok: true}", async () => {
-    const result = await checkCooldown(EMAIL_KEY);
-    expect(result).toEqual({ ok: true });
-  });
-
-  // [Happy] pending 있고 lastSentAt > 60초 → {ok: true}
-  it("[Happy] lastSentAt 61초 전 → {ok: true}", async () => {
-    await seedPending("user@example.com", EMAIL_KEY, new Date(Date.now() - 61_000));
-    const result = await checkCooldown(EMAIL_KEY);
-    expect(result).toEqual({ ok: true });
-  });
-
-  // [Boundary] lastSentAt 정확히 59초 전 → {ok: false}
-  it("[Boundary] lastSentAt 59초 전 → {ok: false}", async () => {
-    await seedPending("user@example.com", EMAIL_KEY, new Date(Date.now() - 59_000));
-    const result = await checkCooldown(EMAIL_KEY);
-    expect(result).toEqual({ ok: false });
-  });
-
-  // [Boundary] lastSentAt 정확히 60초 전 → {ok: true} (경계)
-  it("[Boundary] lastSentAt 정확히 60초 전 → {ok: true}", async () => {
-    await seedPending("user@example.com", EMAIL_KEY, new Date(Date.now() - 60_000));
-    const result = await checkCooldown(EMAIL_KEY);
-    expect(result.ok).toBe(true);
-  });
-
-  // [Error] DB 에러 → throw
-  it("[Error] DB 에러 → throw", async () => {
-    dbHolder.db = {
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () => Promise.reject(new Error("db down")),
-          }),
-        }),
-      }),
-    };
-    await expect(checkCooldown(EMAIL_KEY)).rejects.toThrow("db down");
   });
 });
 

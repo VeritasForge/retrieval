@@ -382,4 +382,18 @@ describe("verifySchema", () => {
     const result = verifySchema.safeParse({ email: "u@e.co" });
     expect(result.success).toBe(false);
   });
+
+  // [Boundary] code 형식 제약: 정확히 6자리 숫자만 허용 (rl-verify F-A — HMAC 증폭 차단)
+  it("[Boundary] code 비6자리/비숫자 → 실패 (빈/5자리/7자리/영문 포함)", () => {
+    for (const bad of ["", "12345", "1234567", "12345a", "abcdef", " 123456"]) {
+      const r = verifySchema.safeParse({ email: "u@e.co", code: bad });
+      expect(r.success).toBe(false);
+    }
+  });
+
+  // [Boundary] code 정확히 6자리 숫자 → 통과
+  it("[Boundary] code 정확히 6자리 숫자 → 통과", () => {
+    const r = verifySchema.safeParse({ email: "u@e.co", code: "000000" });
+    expect(r.success).toBe(true);
+  });
 });

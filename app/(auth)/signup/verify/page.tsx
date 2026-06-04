@@ -223,7 +223,13 @@ export default function SignupVerifyPage() {
     }, 1000);
 
     try {
-      await fetch("/api/auth/signup/resend", { method: "POST" });
+      // resend route는 assertSameOriginJsonRequest로 Content-Type: application/json을
+      // 강제한다(body는 읽지 않고 attemptId 쿠키만 사용). 헤더 누락 시 CSRF 가드가
+      // 403을 반환해 재전송이 조용히 실패하므로 start/verify fetch와 동일하게 헤더를 명시한다.
+      await fetch("/api/auth/signup/resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
       // 응답은 항상 generic 200 → 무시
     } catch {
       // 낙관적 처리: 실패해도 카운트다운 유지

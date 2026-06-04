@@ -287,6 +287,31 @@ describe("POST /api/auth/signup/verify", () => {
     // users INSERT 없음
     const usersInDb = await db().select().from(users);
     expect(usersInDb).toHaveLength(0);
+
+    // code_mismatch 경로(fail())도 timing 균등화 수행
+    expect(enforceMinLatency).toHaveBeenCalled();
+  });
+
+  it("[Boundary] 재발송 직후(attempts=0) 1회 불일치 → attempts 1 + pending 유지 (3-strike reset 효과)", async () => {
+    // reserveSignupResend는 재발송 시 attempts를 0으로 리셋한다(lib/rate-limit.test.ts에서 검증).
+    // 그 직후 상태(attempts=0)에서 1회 불일치하면 next=1 < MAX_VERIFY_ATTEMPTS(3)이므로
+    // pending이 삭제되지 않고 유지되어야 한다 → 재발송이 strike 카운터를 실제로 리셋해
+    // 누적 실패가 재발송 경계를 넘어 carry-over되지 않음을 (resend-reset 테스트와 합성하여) 확인.
+    otpHolder.valid = false;
+    await insertPending({ attempts: 0 });
+    setAttemptCookie();
+
+    const res = await POST(makeReq(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toEqual({ ok: true, verified: false });
+
+    // attempts 0 → 1, pending 유지(삭제 안 됨)
+    const [updated] = await db().select().from(pendingSignups).where(eq(pendingSignups.emailKey, VALID_EMAIL));
+    expect(updated.attempts).toBe(1);
+
+    expect(enforceMinLatency).toHaveBeenCalled();
   });
 
   it("[Boundary] 3회째 코드 불일치 → pending DELETE + {ok:true, verified:false}", async () => {
@@ -310,6 +335,9 @@ describe("POST /api/auth/signup/verify", () => {
     // users INSERT 없음
     const usersInDb = await db().select().from(users);
     expect(usersInDb).toHaveLength(0);
+
+    // attempts_exceeded 경로(fail())도 timing 균등화 수행
+    expect(enforceMinLatency).toHaveBeenCalled();
   });
 
   it("[Boundary] 세션 발급 실패 → {ok:true, verified:true, loginRequired:true}", async () => {
@@ -437,6 +465,19 @@ describe("POST /api/auth/signup/verify", () => {
     expect(res.status).toBe(400);
     expect(json).toEqual({ ok: false });
 
+    expect(checkAndRecordSignupIpHourly).not.toHaveBeenCalled();
+  });
+
+  it("[Error] schema 400 — code 비6자리(형식 위반) → verifyOtp 미도달 (rl-verify F-A: HMAC 증폭 차단)", async () => {
+    // 거대/비정상 code는 verifyOtp의 HMAC 연산에 도달하기 전에 schema 경계에서 거절돼야 한다.
+    const res = await POST(makeReq({ email: VALID_EMAIL, code: "1".repeat(100000) }));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json).toEqual({ ok: false });
+
+    // HMAC 연산(verifyOtp) 미도달 + rate-limit 기록 0
+    expect(verifyOtp).not.toHaveBeenCalled();
     expect(checkAndRecordSignupIpHourly).not.toHaveBeenCalled();
   });
 

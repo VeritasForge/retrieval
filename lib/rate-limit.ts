@@ -8,7 +8,7 @@
  * 다중 advisory lock은 정렬 후 획득 → deadlock 방지
  */
 
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, and, gt } from "drizzle-orm";
 import { db, type Db, type Tx } from "@/db";
 import { signupRateLimits, pendingSignups } from "@/db/schema";
 import { ATTEMPT_MAX_AGE } from "@/lib/auth-session";
@@ -67,13 +67,13 @@ async function withSortedAdvisoryLocks<T>(
  * key / cutoff 기준으로 signup_rate_limits 행 수를 카운트한다 (읽기 전용).
  */
 async function countSince(tx: Executor, key: string, cutoff: Date): Promise<number> {
-  const r = await tx.execute(
-    sql`SELECT count(*)::int AS c FROM ${signupRateLimits}
-        WHERE ${signupRateLimits.key} = ${key}
-          AND ${signupRateLimits.sentAt} > ${cutoff}`,
-  );
-  /* v8 ignore next -- rows는 execute() 정상 경로에서 항상 존재; null fallback은 방어 코드 */
-  return Number((r as unknown as { rows?: Array<{ c: number | string }> }).rows?.[0]?.c ?? 0);
+  // count(*) 집계는 GROUP BY가 없어 항상 정확히 1행을 반환하므로 row는 undefined가 될 수 없다.
+  // → 타입 캐스트(as unknown as) 없이 typed select로 안전하게 c를 추출한다.
+  const [row] = await tx
+    .select({ c: sql<number>`count(*)::int` })
+    .from(signupRateLimits)
+    .where(and(eq(signupRateLimits.key, key), gt(signupRateLimits.sentAt, cutoff)));
+  return Number(row.c);
 }
 
 /**
@@ -258,20 +258,6 @@ export async function checkAndRecordSignupIpHourly(
     await tx.insert(signupRateLimits).values({ key: ipKey });
     return { ok: true };
   });
-}
-
-/**
- * pending_signups.lastSentAt 기반 60초 cooldown 확인 (count-only, SELECT만).
- */
-export async function checkCooldown(emailKey: string): Promise<{ ok: boolean }> {
-  const [pending] = await db
-    .select({ lastSentAt: pendingSignups.lastSentAt })
-    .from(pendingSignups)
-    .where(eq(pendingSignups.emailKey, emailKey))
-    .limit(1);
-
-  if (!pending) return { ok: true };
-  return { ok: Date.now() - pending.lastSentAt.getTime() >= COOLDOWN_MS };
 }
 
 /**

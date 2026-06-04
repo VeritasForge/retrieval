@@ -227,11 +227,16 @@ describe("VerifyPage", () => {
       fireEvent.click(resendBtn);
     });
 
-    // /resend 호출
+    // /resend 호출 — Content-Type: application/json 헤더 필수.
+    // (resend route의 assertSameOriginJsonRequest가 이 헤더를 강제하므로, 누락 시
+    //  CSRF 가드가 403을 반환해 재전송이 조용히 실패한다. 이 assertion으로 계약을 고정.)
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/auth/signup/resend",
-        expect.objectContaining({ method: "POST" })
+        expect.objectContaining({
+          method: "POST",
+          headers: expect.objectContaining({ "Content-Type": "application/json" }),
+        })
       );
     });
 

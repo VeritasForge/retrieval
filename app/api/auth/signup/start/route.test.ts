@@ -22,6 +22,14 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// ── next/server after() mock ─────────────────────────────────────────────────
+// 라우트는 이메일 발송을 after()로 응답 후 처리한다. 단위 테스트에는 request scope가
+// 없으므로 after를 콜백 동기 실행으로 stub해 발송 호출을 검증 가능하게 한다. NextResponse는 보존.
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: (cb: () => unknown) => { void cb(); } };
+});
+
 // ── 외부 의존성 mock ──────────────────────────────────────────────────────────
 
 // bcrypt: cost 12는 느리므로 결정적 stub으로 대체
@@ -100,6 +108,7 @@ import { sendVerificationEmail } from "@/lib/email/send-verification";
 import { preflightSignupStart, reserveSignupStart } from "@/lib/rate-limit";
 import { getOtpPepper } from "@/lib/otp";
 import { attemptCookieName } from "@/lib/auth-session";
+import { enforceMinLatency } from "@/lib/utils";
 import { POST } from "./route";
 
 const db = () => dbHolder.db as TestDb;
@@ -176,6 +185,9 @@ describe("POST /api/auth/signup/start", () => {
     const cookieValue = cookieHolder.store.get(cookieName)?.value;
     expect(typeof cookieValue).toBe("string");
     expect(cookieValue?.length).toBeGreaterThan(0);
+
+    // 정상 경로도 timing 균등화 수행 (enforceMinLatency 호출 보장)
+    expect(enforceMinLatency).toHaveBeenCalled();
   });
 
   it("[Happy] body에 attemptId 미포함 — enumeration 방지", async () => {
@@ -213,6 +225,9 @@ describe("POST /api/auth/signup/start", () => {
     expect(reserveSignupStart).not.toHaveBeenCalled();
     expect(sendVerificationEmail).not.toHaveBeenCalled();
     expect(notifyAlreadySigned).not.toHaveBeenCalled();
+
+    // fakeReturn 경로도 timing 균등화 수행
+    expect(enforceMinLatency).toHaveBeenCalled();
   });
 
   it("[Boundary] preflight 차단 + 기존 쿠키 없을 때 → fake attemptId 쿠키 설정", async () => {
@@ -225,7 +240,7 @@ describe("POST /api/auth/signup/start", () => {
     expect(cookieHolder.store.has(cookieName)).toBe(true);
   });
 
-  it("[Boundary] preflight 차단 + 기존 쿠키 있을 때 → 기존 쿠키 overwrite 안 함", async () => {
+  it("[Boundary] preflight 차단 + 기존 쿠키 있을 때 → 쿠키 회전(Set-Cookie 항상 발행, enumeration oracle 차단)", async () => {
     rateLimitHolder.preflightOk = false;
 
     // 미리 쿠키 세팅
@@ -238,8 +253,30 @@ describe("POST /api/auth/signup/start", () => {
     const res = await POST(makeReq(validBody));
     expect(res.status).toBe(200);
 
-    // 기존 쿠키 값이 보존됨
-    expect(cookieHolder.store.get(attemptCookieName())?.value).toBe(existingAttemptId);
+    // security P1: fakeReturn은 기존 쿠키 유무와 무관하게 항상 새 attemptId로 회전한다.
+    // 정상 신규 경로와 Set-Cookie 발행 패턴을 동일화해 가입 여부 추론(enumeration) 차단.
+    const rotated = cookieHolder.store.get(attemptCookieName())?.value;
+    expect(typeof rotated).toBe("string");
+    expect(rotated).not.toBe(existingAttemptId);
+  });
+
+  it("[Security] enumeration: 기존 user 경로도 클라 제출 쿠키를 회전 → 값-변화 패턴이 신규와 동일", async () => {
+    // 공격자가 보낸(=클라가 가진) attempt 쿠키와, 응답 후 쿠키 값이 달라지는지를
+    // 신규/기존 이메일에서 동일하게 만들어 "값 비교" enumeration oracle을 차단한다.
+    await db()
+      .insert(users)
+      .values({ email: "new@test.com", name: "기존", passwordHash: "x" });
+    const sentAttemptId = "client-sent-attempt-id-9999";
+    cookieHolder.store.set(attemptCookieName(), { value: sentAttemptId, options: {} });
+
+    const res = await POST(makeReq(validBody));
+    expect(res.status).toBe(200);
+
+    // 기존 user(fakeReturn) 경로도 항상 새 값으로 회전 → 공격자가 보낸 값과 달라진다.
+    // happy(신규) 경로도 새 attemptId로 회전하므로 두 경로의 값-변화 패턴이 동일하다.
+    const rotated = cookieHolder.store.get(attemptCookieName())?.value;
+    expect(typeof rotated).toBe("string");
+    expect(rotated).not.toBe(sentAttemptId);
   });
 
   it("[Boundary] 기존 user → notifyAlreadySigned 호출 + fakeReturn(200)", async () => {
@@ -258,6 +295,9 @@ describe("POST /api/auth/signup/start", () => {
     expect(notifyAlreadySigned).toHaveBeenCalledWith("new@test.com", "new@test.com");
     expect(sendVerificationEmail).not.toHaveBeenCalled();
     expect(reserveSignupStart).not.toHaveBeenCalled();
+
+    // 기존 user(fakeReturn) 경로도 timing 균등화 수행
+    expect(enforceMinLatency).toHaveBeenCalled();
   });
 
   it("[Boundary] gmail 정규화 — notifyAlreadySigned(emailStorage, emailKey) 역할 구분", async () => {

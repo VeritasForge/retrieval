@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getClientIp, ipToRateLimitKey } from "@/lib/get-client-ip";
 import { reserveSignupResend } from "@/lib/rate-limit";
@@ -53,10 +53,12 @@ export async function POST(req: Request): Promise<NextResponse> {
     pepperVersion: pVer,
   });
 
-  // ⑥ 성공 시만 쿠키 갱신 + 이메일 발송
+  // ⑥ 성공 시만 쿠키 갱신 + 이메일 발송(응답 후, timing 균등화)
   if (res.ok && res.email) {
+    const emailTo = res.email;
     await setAttemptCookie(newAttemptId);
-    await sendVerificationEmail(res.email, code);
+    // 발송은 임계경로에서 분리 — 응답 시간이 발송 지연에 의존하지 않게 한다 (spec §2).
+    after(() => sendVerificationEmail(emailTo, code));
   }
 
   // ⑦ 모든 경로 timing 균등화 + 200 generic

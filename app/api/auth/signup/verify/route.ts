@@ -62,7 +62,14 @@ export async function POST(req: Request): Promise<NextResponse> {
     return fail(startMs, "ip_lockout");
   }
 
-  // count-only 게이트 — 30일 10회 초과 시 lockout
+  // count-only 게이트 — 30일 10회 초과 시 lockout.
+  // ⚠️ 동시성 노트 (rl-verify F-C, 의도적 soft-limit): 이 체크는 point-in-time count이며
+  //    실제 기록(recordVerifyCodeMismatch, code mismatch 시)은 별도 트랜잭션이라 둘 사이가
+  //    비원자적이다. 동일 emailKey에 대한 N개 동시 verify가 모두 게이트를 통과해 한도(10)를
+  //    burst 초과할 수 있다. 수용 근거: (1) verify는 attemptId HttpOnly 쿠키로 단일 브라우저
+  //    세션에 바인딩돼 실사용 동시성이 매우 제한적, (2) OTP 키스페이스 10^6에서 burst 추가
+  //    시도의 성공 확률 무시 가능, (3) 누적 count로 후속 게이트가 결국 lockout. 엄격 원자화는
+  //    verifyOtp까지 advisory lock을 유지해 동일 계정 verify를 직렬화하는 비용 대비 이득이 낮다.
   const lockout = await checkVerifyAttemptLockout(emailKey);
   if (!lockout.ok) return fail(startMs, "verify_lockout");
 

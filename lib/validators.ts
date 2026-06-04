@@ -43,7 +43,10 @@ export const signupSchema = z
 export const verifySchema = z
   .object({
     email: z.string().email(),
-    code: z.string(),
+    // OTP는 정확히 6자리 숫자(generateOtp). 형식 제약을 schema 경계에서 강제해
+    // 비정상 길이 code가 verifyOtp의 HMAC 연산까지 도달(연산 timing/DoS 증폭)하는 것을 차단한다.
+    // (rl-verify F-A) 형식 위반은 schema 400(enforceMinLatency 적용 경로)으로 거절된다.
+    code: z.string().regex(/^\d{6}$/),
   })
   .transform(({ email, code }) => ({
     emailStorage: normalizeForStorageUse(email),
