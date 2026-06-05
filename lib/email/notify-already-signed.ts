@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { checkDailyLimitForNotify } from "@/lib/rate-limit";
+import { logEmailFailure } from "./log";
 
 const RESEND_TIMEOUT_MS = 5_000;
 
@@ -20,7 +21,12 @@ export async function notifyAlreadySigned(toEmailStorage: string, toKey: string)
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;
   if (!apiKey || !from) {
-    console.warn("[notify-already-signed] RESEND_API_KEY or RESEND_FROM not configured, skipping");
+    // 안내 메일은 best-effort — 미설정은 실패가 아닌 의도적 skip(구조화 warn).
+    console.warn("[email] send_skipped", {
+      channel: "already_signed",
+      reason: "missing_config",
+      ts: new Date().toISOString(),
+    });
     return;
   }
 
@@ -39,10 +45,10 @@ export async function notifyAlreadySigned(toEmailStorage: string, toKey: string)
     });
     const { error } = await Promise.race([sendPromise, timeoutPromise]);
     if (error) {
-      console.error("[notify-already-signed] Resend error:", error);
+      logEmailFailure("already_signed", "resend_error", error);
     }
   } catch (err) {
-    console.error("[notify-already-signed] Exception:", err instanceof Error ? err.message : String(err));
+    logEmailFailure("already_signed", "exception", err instanceof Error ? err.message : String(err));
   } finally {
     clearTimeout(timeoutHandle);
   }

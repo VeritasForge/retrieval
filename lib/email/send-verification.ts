@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { logEmailFailure } from "./log";
 
 const RESEND_TIMEOUT_MS = 5_000;
 
@@ -6,7 +7,7 @@ export async function sendVerificationEmail(to: string, code: string): Promise<b
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;
   if (!apiKey || !from) {
-    console.error("[send-verification] Missing RESEND_API_KEY or RESEND_FROM");
+    logEmailFailure("verification", "missing_config");
     return false;
   }
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
@@ -23,12 +24,12 @@ export async function sendVerificationEmail(to: string, code: string): Promise<b
     });
     const { error } = await Promise.race([sendPromise, timeoutPromise]);
     if (error) {
-      console.error("[send-verification] Resend error:", error);
+      logEmailFailure("verification", "resend_error", error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error("[send-verification] Exception:", err instanceof Error ? err.message : String(err));
+    logEmailFailure("verification", "exception", err instanceof Error ? err.message : String(err));
     return false;
   } finally {
     clearTimeout(timeoutHandle);

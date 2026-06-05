@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Resend mock: vi.hoisted로 팩토리 내부에서 안전하게 참조
 const { mockEmailsSend } = vi.hoisted(() => ({
@@ -17,9 +17,14 @@ vi.mock("resend", () => {
 import { sendVerificationEmail } from "./send-verification";
 
 describe("sendVerificationEmail", () => {
+  let errSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     vi.unstubAllEnvs();
     mockEmailsSend.mockReset();
+    errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    errSpy.mockRestore();
   });
 
   // [Happy] 정상 발송 → true (+ 페이로드 검증: from/to/subject/text)
@@ -45,6 +50,11 @@ describe("sendVerificationEmail", () => {
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
+    // 구조화 실패 로그 계약 (rl-verify F-B)
+    expect(errSpy).toHaveBeenCalledWith(
+      "[email] send_failed",
+      expect.objectContaining({ channel: "verification", reason: "missing_config" }),
+    );
   });
 
   // [Boundary] RESEND_FROM 미설정 → false
@@ -64,6 +74,10 @@ describe("sendVerificationEmail", () => {
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith(
+      "[email] send_failed",
+      expect.objectContaining({ channel: "verification", reason: "resend_error" }),
+    );
   });
 
   // [Error] timeout — send가 5초 이내 응답하지 않음 → false
@@ -90,6 +104,10 @@ describe("sendVerificationEmail", () => {
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith(
+      "[email] send_failed",
+      expect.objectContaining({ channel: "verification", reason: "exception", detail: "network error" }),
+    );
   });
 
   // [Error] send가 non-Error 값(문자열)을 throw → false (String(err) 분기 커버)
