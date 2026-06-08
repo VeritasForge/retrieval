@@ -14,6 +14,7 @@
     "db:migrate": "npx drizzle-kit migrate",
     "db:check-drift": "DATABASE_URL=\"postgresql://drift:check@localhost:5432/noop\" npx drizzle-kit generate && git diff --exit-code drizzle/",
     "db:studio": "npx drizzle-kit studio",
+    "admin": "tsx --env-file=.env.local scripts/admin/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
@@ -45,6 +46,7 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.5.1",
     "@electric-sql/pglite": "^0.4.5",
     "@tailwindcss/postcss": "^4",
     "@testing-library/react": "^16.3.2",
@@ -57,11 +59,13 @@
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.7",
     "@vitest/eslint-plugin": "^1.6.17",
+    "commander": "^15.0.0",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "jsdom": "^29.1.1",
     "tailwindcss": "^4",
+    "tsx": "^4.22.4",
     "typescript": "^5",
     "vitest": "^4.1.5"
   }
