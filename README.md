@@ -1,0 +1,111 @@
+# retrieval
+
+간격 반복(spaced repetition) 기반의 학습 복습 관리 웹 애플리케이션입니다. 회원가입한 사용자가 각자 학습 항목(task)을 카테고리별로 등록하면, 고정 간격 또는 SM-2(SuperMemo-2) 알고리즘 기반 전략에 따라 복습 일정이 자동 생성되고, 대시보드에서 통계·히스토리를 확인할 수 있습니다.
+
+## 기술 스택
+
+- **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
+- **인증**: NextAuth(Auth.js) v5 + `@auth/drizzle-adapter`
+- **DB / ORM**: PostgreSQL + Drizzle ORM
+- **UI**: Tailwind CSS 4, `@base-ui/react`(Radix UI 아님), shadcn, Zustand, SWR
+- **이메일**: Resend
+- **테스트**: Vitest, Testing Library
+
+## 시작하기
+
+### 사전 요구사항
+
+- Node.js
+- Docker (로컬 PostgreSQL 실행용, `docker compose` 서브커맨드 필요)
+
+### 1. 의존성 설치
+
+```bash
+npm install
+```
+
+### 2. 환경변수 설정
+
+```bash
+cp .env.example .env.local
+```
+
+`.env.local`에 아래 값을 채워야 합니다.
+
+| 변수 | 설명 | 생성 방법 |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL 접속 문자열 | `.env.example` 기본값 그대로 사용 가능 (아래 `docker-compose.yml` 설정과 일치) |
+| `AUTH_SECRET` | NextAuth 세션 쿠키 서명/암호화 키 | `openssl rand -base64 32` |
+| `OTP_PEPPER` | 회원가입 이메일 인증코드(OTP)를 해싱할 때 쓰는 서버 전용 비밀키. DB에는 OTP 원문 대신 이 키로 만든 HMAC 해시만 저장됨 | `openssl rand -base64 32` |
+| `OTP_PEPPER_VERSION` | `OTP_PEPPER` 로테이션(교체)용 버전 번호. 최초에는 `1` | 로테이션 시에만 증가 |
+| `RESEND_API_KEY` | 회원가입 인증 메일 발송에 사용하는 [Resend](https://resend.com/api-keys) API 키 | Resend 대시보드에서 발급 |
+| `RESEND_FROM` | 발신자 주소 | 아래 "이메일 발송 제약" 참고 |
+
+**이메일 발송 제약 (도메인 미인증 시)**: 커스텀 도메인을 Resend에 인증하지 않았다면 `RESEND_FROM`은 `onboarding@resend.dev`로 고정해야 하며, 이 경우 **본인 Resend 계정에 등록된 이메일 주소로만** 발송됩니다(임의의 테스트 이메일 주소로는 발송 불가). 여러 계정으로 회원가입 플로우를 테스트하려면 커스텀 도메인을 인증해야 합니다.
+
+### 3. 데이터베이스 실행 및 마이그레이션
+
+```bash
+npm run db:up       # docker compose로 PostgreSQL 컨테이너 기동 (localhost:5433)
+npm run db:migrate  # drizzle/ 아래 마이그레이션 적용
+```
+
+> ⚠️ `drizzle.config.ts`는 `.env.local`을 자동으로 읽지 않습니다. `npm run db:migrate`/`db:push`/`db:generate`가 `DATABASE_URL: undefined` 에러로 실패하면, 아래처럼 인라인으로 값을 넘겨서 실행하세요.
+> ```bash
+> DATABASE_URL="postgresql://retrieval:retrieval@localhost:5433/retrieval" npx drizzle-kit migrate
+> ```
+
+### 4. 개발 서버 실행
+
+```bash
+npm run dev
+```
+
+`http://localhost:3000`에서 확인할 수 있습니다.
+
+## 주요 기능
+
+- **회원가입/로그인**: 이메일 OTP 2단계 인증 가입(`/signup` → `/signup/verify`), rate limiting, 세션 관리
+- **학습 관리**: 카테고리(`categories`)별 학습 항목(`tasks`) 등록
+- **복습 전략(`strategies`)**: 고정 간격(`fixed`) 또는 SM-2 간격반복 알고리즘 중 선택
+- **복습 일정(`review-schedules`)**: 전략에 따라 자동 생성되는 복습 스케줄, 완료/건너뜀 상태 및 평가(rating) 기록
+- **통계/히스토리**: 대시보드에서 복습 이력과 통계 확인
+- **관리자 CLI**: 웹 UI 없이 커맨드라인으로 계정을 조회/관리 (아래 참고)
+
+## 사용 가능한 스크립트
+
+| 명령 | 설명 |
+|---|---|
+| `npm run dev` | Next.js 개발 서버 실행 |
+| `npm run build` | 프로덕션 빌드 |
+| `npm run start` | 프로덕션 서버 실행 |
+| `npm run lint` | ESLint 검사 |
+| `npm run test` | Vitest 테스트 1회 실행 |
+| `npm run test:watch` | Vitest watch 모드 |
+| `npm run test:coverage` | 커버리지 포함 테스트 |
+| `npm run db:up` / `db:down` | PostgreSQL 컨테이너 기동/종료 |
+| `npm run db:migrate` | 마이그레이션 적용 |
+| `npm run db:push` | 스키마를 DB에 직접 반영 (개발용) |
+| `npm run db:generate` | 스키마 변경사항으로 마이그레이션 파일 생성 |
+| `npm run db:check-drift` | 스키마와 마이그레이션 파일의 불일치(drift) 검사 |
+| `npm run db:studio` | Drizzle Studio(DB GUI) 실행 |
+| `npm run admin` | 계정 관리 CLI 실행 (아래 참고) |
+
+## 관리자 CLI
+
+`scripts/admin/`에 위치한 커맨드라인 도구로, 별도 웹 관리자 페이지 없이 계정을 조회/관리합니다.
+
+```bash
+npm run admin -- find <email>            # 비밀번호 해시를 제외한 계정 정보 조회
+npm run admin -- reset-password <email>  # 대화형 비밀번호 재설정 (재검증 + 감사 로그 포함)
+```
+
+프로덕션 DB 오조작을 막기 위한 `--force` 세이프가드가 포함되어 있습니다.
+
+## 프로젝트 상태
+
+활발히 개발 중이며, 최근에는 회원가입/인증 보안 강화(열거·타이밍 공격 방어, rate limiting)와 관리자 도구에 집중하고 있습니다.
+
+## 라이선스
+
+별도 오픈소스 라이선스를 채택하지 않은 비공개(All rights reserved) 프로젝트입니다. `package.json`의 `"private": true`는 npm 배포 방지용 플래그이며, 저장소에 LICENSE 파일은 포함되어 있지 않습니다.
