@@ -79,3 +79,4 @@ docs/superpowers/
 
 # === Dump ===
 *.dump
+.env*

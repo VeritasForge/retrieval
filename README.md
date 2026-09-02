@@ -89,6 +89,9 @@ npm run dev
 | `npm run db:generate` | 스키마 변경사항으로 마이그레이션 파일 생성 |
 | `npm run db:check-drift` | 스키마와 마이그레이션 파일의 불일치(drift) 검사 |
 | `npm run db:studio` | Drizzle Studio(DB GUI) 실행 |
+| `npm run deploy` | Vercel 프로덕션 배포 |
+| `npm run deploy:migrate` | 프로덕션 DB(Neon)에 마이그레이션 적용 |
+| `npm run deploy:env-ls` | Vercel 프로덕션 환경변수 목록 확인 |
 | `npm run admin` | 계정 관리 CLI 실행 (아래 참고) |
 
 ## 관리자 CLI
@@ -105,6 +108,18 @@ npm run admin -- reset-password <email>  # 대화형 비밀번호 재설정 (재
 ## 프로젝트 상태
 
 활발히 개발 중이며, 최근에는 회원가입/인증 보안 강화(열거·타이밍 공격 방어, rate limiting)와 관리자 도구에 집중하고 있습니다.
+
+## 배포
+
+Vercel(Hobby, CLI 수동 배포) + Neon(무료, Vercel Marketplace 연동)에 배포되어 있습니다.
+
+- **프로덕션 URL**: https://retrieval-sigma.vercel.app
+- **필수 Production 환경변수**: `DATABASE_URL`(Neon 연동 시 자동 등록), `AUTH_SECRET`, `OTP_PEPPER`, `OTP_PEPPER_VERSION`, `RESEND_API_KEY`, `RESEND_FROM`, `APP_HOSTS`
+  - ⚠️ `APP_HOSTS`(배포 도메인 목록, 예: `retrieval-sigma.vercel.app`)를 빠뜨리면 `lib/utils.ts`의 same-origin 검사(`assertSameOriginJsonRequest`)가 실패해 회원가입 API가 403을 반환합니다.
+  - `AUTH_SECRET`·`OTP_PEPPER`는 로컬 개발용과 별도의 값을 사용해야 합니다.
+- **배포**: `npm run deploy`
+- **마이그레이션**: `npm run deploy:migrate`
+- **TODO**: 현재 `RESEND_FROM=onboarding@resend.dev`라 인증 메일이 본인 Resend 계정 이메일로만 발송됨. 다른 사용자도 가입 가능하게 하려면 Resend에 커스텀 도메인을 인증해야 함.
 
 ## 라이선스
 
