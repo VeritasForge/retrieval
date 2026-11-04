@@ -21,6 +21,18 @@ function makeReq(path: string, loggedIn: boolean): ProxyReq {
   };
 }
 
+// 소셜 가입 대기 세션({ user: {}, pendingSocialSignup: true })과 정식 세션을 만든다.
+// 대기 세션은 user.id가 없지만 req.auth는 truthy다.
+function makeSessionReq(path: string, session: "none" | "pending" | "full"): ProxyReq {
+  const auth =
+    session === "none"
+      ? null
+      : session === "pending"
+        ? { user: {}, pendingSocialSignup: true }
+        : { user: { id: "u1" }, pendingSocialSignup: false };
+  return { auth, nextUrl: new URL(`http://localhost${path}`) };
+}
+
 // proxy는 NextAuth가 주입하는 req 형태(auth + nextUrl)만 사용 → 최소 객체로 호출.
 const run = (req: ProxyReq) => (proxy as unknown as (r: ProxyReq) => Response | undefined)(req);
 
@@ -55,6 +67,72 @@ describe("proxy (auth middleware)", () => {
     const result = run(makeReq("/settings", false));
     expect(result).toBeInstanceOf(Response);
     expect(result?.headers.get("location")).toBe("http://localhost/login");
+  });
+
+  // 세션 상태 x 경로 9칸 (대기 상태를 가장 먼저 검사한다)
+  describe("소셜 가입 대기 세션 라우팅 (3 x 3)", () => {
+    // [Error] 세션 없음 + /signup/social → /login
+    it("[Error] 세션 없음 + /signup/social → /login 리다이렉트", () => {
+      const result = run(makeSessionReq("/signup/social", "none"));
+      expect(result?.headers.get("location")).toBe("http://localhost/login");
+    });
+
+    // [Boundary] 세션 없음 + 로그인·가입 화면 → 통과
+    it("[Boundary] 세션 없음 + /login·/signup·/signup/verify → 통과", () => {
+      for (const path of ["/login", "/signup", "/signup/verify"]) {
+        expect(run(makeSessionReq(path, "none"))).toBeUndefined();
+      }
+    });
+
+    // [Error] 세션 없음 + 보호 페이지 → /login
+    it("[Error] 세션 없음 + / · /settings → /login 리다이렉트", () => {
+      for (const path of ["/", "/settings"]) {
+        const result = run(makeSessionReq(path, "none"));
+        expect(result?.headers.get("location")).toBe("http://localhost/login");
+      }
+    });
+
+    // [Boundary] 대기 + /signup/social → 통과 (무한 redirect 방지)
+    it("[Boundary] 대기 + /signup/social → 통과 (무한 redirect 방지)", () => {
+      expect(run(makeSessionReq("/signup/social", "pending"))).toBeUndefined();
+    });
+
+    // [Boundary] 대기 + 로그인·가입 화면 → /signup/social
+    it("[Boundary] 대기 + /login·/signup·/signup/verify → /signup/social 리다이렉트", () => {
+      for (const path of ["/login", "/signup", "/signup/verify"]) {
+        const result = run(makeSessionReq(path, "pending"));
+        expect(result?.headers.get("location")).toBe("http://localhost/signup/social");
+      }
+    });
+
+    // [Boundary] 대기 + 보호 페이지 → /signup/social
+    it("[Boundary] 대기 + / · /settings → /signup/social 리다이렉트", () => {
+      for (const path of ["/", "/settings"]) {
+        const result = run(makeSessionReq(path, "pending"));
+        expect(result?.headers.get("location")).toBe("http://localhost/signup/social");
+      }
+    });
+
+    // [Boundary] 정식 + /signup/social → /
+    it("[Boundary] 정식 + /signup/social → / 리다이렉트", () => {
+      const result = run(makeSessionReq("/signup/social", "full"));
+      expect(result?.headers.get("location")).toBe("http://localhost/");
+    });
+
+    // [Boundary] 정식 + 로그인·가입 화면 → /
+    it("[Boundary] 정식 + /login·/signup·/signup/verify → / 리다이렉트", () => {
+      for (const path of ["/login", "/signup", "/signup/verify"]) {
+        const result = run(makeSessionReq(path, "full"));
+        expect(result?.headers.get("location")).toBe("http://localhost/");
+      }
+    });
+
+    // [Happy] 정식 + 보호 페이지 → 통과
+    it("[Happy] 정식 + / · /settings → 통과", () => {
+      for (const path of ["/", "/settings"]) {
+        expect(run(makeSessionReq(path, "full"))).toBeUndefined();
+      }
+    });
   });
 
   // [Boundary] config.matcher는 behavior로 검증: 패턴을 RegExp로 컴파일해
