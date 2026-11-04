@@ -669,6 +669,33 @@ describe("POST /api/auth/signup/verify", () => {
     expect(usersInDb).toHaveLength(0);
   });
 
+  it("[Security] 성공 트랜잭션 실패 로그에 이메일·이름·비밀번호 해시가 남지 않는다 (message 미기록)", async () => {
+    // drizzle DrizzleQueryError의 message에는 쿼리 params(이메일·이름·해시)가 들어간다.
+    const leaky = Object.assign(
+      new Error(
+        'Failed query: insert into "users" params: leak@example.com,유출이름,hashed:leak-secret',
+      ),
+      { cause: { code: "23505" } },
+    );
+    vi.mocked(seedDefaultsForUser).mockRejectedValueOnce(leaky);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await insertPending();
+    setAttemptCookie();
+
+    const res = await POST(makeReq(validBody));
+    expect(await res.json()).toEqual({ ok: true, verified: false });
+
+    const call = errorSpy.mock.calls.find((c) => c[0] === "[signup/verify] success_tx_failed");
+    expect(call).toBeDefined();
+    expect(call![1]).toEqual({ name: "Error", code: "23505" });
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    expect(logged).not.toContain("leak@example.com");
+    expect(logged).not.toContain("유출이름");
+    expect(logged).not.toContain("leak-secret");
+    errorSpy.mockRestore();
+  });
+
   // ── 최근 로그인 방식 기록 ────────────────────────────────────────────────────
 
   it("[Happy] 가입 완료 시 last-login-method = \"email\"", async () => {

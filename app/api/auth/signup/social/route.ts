@@ -4,16 +4,8 @@ import { socialSignupSchema } from "@/lib/validators";
 import { readPendingSocial, createSessionForUser } from "@/lib/auth-session";
 import { createSocialUser } from "@/lib/social-users";
 import { recordLastLoginMethod } from "@/lib/last-login-server";
+import { errorLogFields } from "@/lib/log-fields";
 import { assertSameOriginJsonRequest, SameOriginGuardError } from "@/lib/utils";
-
-// 로그에 남길 오류 정보. drizzle의 DrizzleQueryError message에는 쿼리 params(이름·회원번호)가
-// 들어가므로 message는 남기지 않고 오류 이름과 Postgres 오류 코드만 남긴다.
-function errorLogFields(err: unknown): { name: string; code?: string } {
-  if (!(err instanceof Error)) return { name: typeof err };
-  const e = err as Error & { code?: unknown; cause?: { code?: unknown } };
-  const code = e.code ?? e.cause?.code;
-  return typeof code === "string" ? { name: e.name, code } : { name: e.name };
-}
 
 /**
  * 소셜 첫 로그인 후 이름 입력 → 계정 생성 + 정식 세션 발급.

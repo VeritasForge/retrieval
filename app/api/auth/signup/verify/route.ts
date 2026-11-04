@@ -12,6 +12,7 @@ import {
 import { verifyOtp, getOtpPepper, getPepperVersion } from "@/lib/otp";
 import { readAttemptCookie, createSessionForUser } from "@/lib/auth-session";
 import { recordLastLoginMethod } from "@/lib/last-login-server";
+import { errorLogFields } from "@/lib/log-fields";
 import { seedDefaultsForUser } from "@/db/seed-defaults";
 import {
   enforceMinLatency,
@@ -138,9 +139,8 @@ export async function POST(req: Request): Promise<NextResponse> {
       return { id: u.id, email: u.email, name: u.name };
     });
   } catch (err) {
-    console.error("[signup/verify] success_tx_failed", {
-      message: err instanceof Error ? err.message : String(err),
-    });
+    // err.message에는 쿼리 params(이메일·이름·비밀번호 해시)가 들어갈 수 있어 이름·코드만 남긴다.
+    console.error("[signup/verify] success_tx_failed", errorLogFields(err));
     await enforceMinLatency(startMs);
     return NextResponse.json({ ok: true, verified: false });
   }
