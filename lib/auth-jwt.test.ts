@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Account, User } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 
-// db: 실제 연결을 막는다. 조회 결과는 findUserIdByIdentity 모킹으로 제어한다.
+// db: 실제 연결을 막는다. 조회 결과는 findUserByIdentity 모킹으로 제어한다.
 vi.mock("@/db", () => ({ db: {} }));
 
 vi.mock("@/lib/social-users", () => ({
-  findUserIdByIdentity: vi.fn(),
+  findUserByIdentity: vi.fn(),
 }));
 
 // 쿠키 쓰기(next/headers)는 요청 컨텍스트가 필요하므로 모킹한다.
@@ -16,10 +16,10 @@ vi.mock("@/lib/last-login-server", () => ({
 }));
 
 import { authJwtCallback } from "./auth-jwt";
-import { findUserIdByIdentity } from "@/lib/social-users";
+import { findUserByIdentity } from "@/lib/social-users";
 import { recordLastLoginMethod } from "@/lib/last-login-server";
 
-const mockedFind = vi.mocked(findUserIdByIdentity);
+const mockedFind = vi.mocked(findUserByIdentity);
 const mockedRecord = vi.mocked(recordLastLoginMethod);
 
 // Auth.js가 OAuth 로그인 직후 넘기는 기본 토큰(카카오 프로필 매핑 결과)
@@ -48,8 +48,8 @@ describe("authJwtCallback", () => {
   });
 
   // ───────────────────────── [Happy] ─────────────────────────
-  it("[Happy] 카카오 재방문 → { sub: uid, id: uid }이고 name·email·picture 키가 없다", async () => {
-    mockedFind.mockResolvedValue("uid-1");
+  it("[Happy] 카카오 재방문 → { sub: uid, id: uid, name: DB 이름 }이고 카카오 프로필(email·picture·닉네임)이 없다", async () => {
+    mockedFind.mockResolvedValue({ id: "uid-1", name: "철수" });
 
     const result = await authJwtCallback({
       token: kakaoDefaultToken(),
@@ -57,8 +57,9 @@ describe("authJwtCallback", () => {
       account: kakaoAccount(),
     });
 
-    expect(result).toEqual({ sub: "uid-1", id: "uid-1" });
-    expect(result).not.toHaveProperty("name");
+    // name은 우리 DB에 사용자가 입력한 이름("철수")이고 카카오 닉네임이 아니다
+    expect(result).toEqual({ sub: "uid-1", id: "uid-1", name: "철수" });
+    expect(result.name).not.toBe("카카오닉네임");
     expect(result).not.toHaveProperty("email");
     expect(result).not.toHaveProperty("picture");
     expect(mockedFind).toHaveBeenCalledWith(expect.anything(), {
@@ -87,7 +88,7 @@ describe("authJwtCallback", () => {
   });
 
   it("[Happy] 카카오 로그인 → recordLastLoginMethod(\"kakao\") 1회", async () => {
-    mockedFind.mockResolvedValue("uid-1");
+    mockedFind.mockResolvedValue({ id: "uid-1", name: "철수" });
 
     await authJwtCallback({
       token: kakaoDefaultToken(),

@@ -73,6 +73,7 @@ vi.mock("@/lib/social-users", async (importOriginal) => {
 import { makeTestDb, type TestDb } from "@/test/db";
 import { users, userIdentities } from "@/db/schema";
 import { encode, decode } from "next-auth/jwt";
+import { DrizzleQueryError, eq } from "drizzle-orm";
 import { sessionCookieName } from "@/lib/auth-session";
 import { createSocialUser } from "@/lib/social-users";
 import { POST } from "./route";
@@ -249,7 +250,7 @@ describe("POST /api/auth/signup/social", () => {
 
     expect(failed.status).toBe(500);
     expect(await failed.json()).toEqual({ ok: false });
-    expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", { message: "session error" });
+    expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", { name: "Error" });
     // 세션 발급 전 실패 → 대기 쿠키 유지, 최근 로그인 방식 미기록
     expect(cookieHolder.store.get(sessionCookieName())?.value).toBe(jwtHolder.pendingToken);
     expect(cookieHolder.store.has(LAST_LOGIN)).toBe(false);
@@ -273,13 +274,13 @@ describe("POST /api/auth/signup/social", () => {
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ ok: false });
-    expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", { message: "db down" });
+    expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", { name: "Error" });
     expect(vi.mocked(encode)).not.toHaveBeenCalled();
     expect(cookieHolder.store.has(LAST_LOGIN)).toBe(false);
     errorSpy.mockRestore();
   });
 
-  it("[Error] Error가 아닌 값으로 실패해도 500 + 문자열 message 로그", async () => {
+  it("[Error] Error가 아닌 값으로 실패해도 500 + 값의 타입만 로그", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(createSocialUser).mockRejectedValueOnce("non-error-rejection");
     setPendingCookie();
@@ -287,8 +288,90 @@ describe("POST /api/auth/signup/social", () => {
     const res = await POST(makeReq({ name: "철수" }));
 
     expect(res.status).toBe(500);
+    expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", { name: "string" });
+    errorSpy.mockRestore();
+  });
+
+  // ── 로그에 개인정보를 남기지 않는다 ───────────────────────────────────────────
+
+  it("[Security] DB 오류 message에 이름·회원번호가 있어도 로그에는 오류 이름과 코드만 남는다", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    // drizzle가 드라이버 오류를 감싸면 message에 쿼리와 params(이름·회원번호)가 들어간다.
+    const pgError = Object.assign(new Error("connection terminated"), { code: "08006" });
+    vi.mocked(createSocialUser).mockRejectedValueOnce(
+      new DrizzleQueryError(
+        'insert into "user_identities" values ($1, $2)',
+        ["철수", "4123"],
+        pgError,
+      ),
+    );
+    setPendingCookie();
+
+    const res = await POST(makeReq({ name: "철수" }));
+
+    expect(res.status).toBe(500);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const [label, logged] = errorSpy.mock.calls[0];
+    expect(label).toBe("[signup/social] failed");
+    expect(logged).toEqual({ name: "Error", code: "08006" });
+    expect(JSON.stringify(logged)).not.toContain("철수");
+    expect(JSON.stringify(logged)).not.toContain("4123");
+    errorSpy.mockRestore();
+  });
+
+  it("[Error] 오류 자체에 Postgres code가 있으면 그 code를 로그에 남긴다", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(createSocialUser).mockRejectedValueOnce(
+      Object.assign(new Error("value 철수 4123"), { code: "57P01" }),
+    );
+    setPendingCookie();
+
+    const res = await POST(makeReq({ name: "철수" }));
+
+    expect(res.status).toBe(500);
     expect(errorSpy).toHaveBeenCalledWith("[signup/social] failed", {
-      message: "non-error-rejection",
+      name: "Error",
+      code: "57P01",
+    });
+    errorSpy.mockRestore();
+  });
+
+  // ── 세션 이름은 DB에 저장된 이름 ───────────────────────────────────────────────
+
+  it("[Boundary] 가입 성공 후 다른 이름으로 재제출 → 세션 이름은 처음 저장된 이름, DB 이름 불변", async () => {
+    setPendingCookie();
+    await POST(makeReq({ name: "철수" }));
+
+    setPendingCookie();
+    const res = await POST(makeReq({ name: "영희" }));
+
+    expect(res.status).toBe(200);
+    const usersInDb = await db().select().from(users);
+    expect(usersInDb).toHaveLength(1);
+    expect(usersInDb[0].name).toBe("철수");
+    expect(vi.mocked(encode).mock.calls.at(-1)?.[0].token).toEqual({
+      sub: usersInDb[0].id,
+      id: usersInDb[0].id,
+      email: null,
+      name: "철수",
+    });
+  });
+
+  it("[Boundary] 세션 발급 실패 후 다른 이름으로 재제출 → 세션 이름은 처음 저장된 이름", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(encode).mockRejectedValueOnce(new Error("session error"));
+    setPendingCookie();
+    expect((await POST(makeReq({ name: "철수" }))).status).toBe(500);
+
+    const res = await POST(makeReq({ name: "영희" }));
+
+    expect(res.status).toBe(200);
+    const [stored] = await db().select().from(users).where(eq(users.name, "철수"));
+    expect(stored).toBeDefined();
+    expect(await db().select().from(users)).toHaveLength(1);
+    expect(vi.mocked(encode).mock.calls.at(-1)?.[0].token).toMatchObject({
+      id: stored.id,
+      name: "철수",
     });
     errorSpy.mockRestore();
   });
