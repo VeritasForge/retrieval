@@ -15,7 +15,7 @@ export async function resetUserPassword(
   db: Db | Tx,
   email: string,
   newPw: string,
-): Promise<{ id: string; email: string }> {
+): Promise<{ id: string; email: string | null }> {
   const storage = normalizeForStorageUse(email);
   const [user] = await db
     .select({ id: users.id, email: users.email })
@@ -46,6 +46,6 @@ export async function verifyUserPassword(
     .from(users)
     .where(eq(users.email, storage))
     .limit(1);
-  if (!row) return false;
+  if (!row || !row.passwordHash) return false;
   return bcryptCompare(pw, row.passwordHash);
 }

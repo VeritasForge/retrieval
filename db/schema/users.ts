@@ -10,9 +10,11 @@ import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
-  email: text("email").notNull().unique(),
+  // nullable — 카카오 사용자는 이메일이 없다. PG unique는 NULL끼리 충돌하지 않는다.
+  email: text("email").unique(),
   name: text("name").notNull(),
-  passwordHash: text("password_hash").notNull(),
+  // nullable — 소셜 로그인 사용자는 비밀번호가 없다.
+  passwordHash: text("password_hash"),
   // Task 1.3: OTP 선검증 통과 시점. nullable — 기존 1행은 Task 1.0 backfill(now())로 채움.
   emailVerifiedAt: timestamp("email_verified_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

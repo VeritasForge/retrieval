@@ -4,7 +4,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { normalizeForStorageUse } from "@/lib/utils";
 
-export type AuthUser = { id: string; email: string; name: string };
+export type AuthUser = { id: string; email: string | null; name: string };
 
 /**
  * Credentials 로그인의 핵심 검증 로직. next-auth `authorize` 콜백에서 추출.
@@ -26,7 +26,8 @@ export async function verifyCredentials(
     .where(eq(users.email, emailNormalized))
     .limit(1);
 
-  if (!user) return null;
+  // passwordHash NULL = 소셜 전용 계정 등 비밀번호 로그인 불가 행 → compare 없이 거부
+  if (!user || !user.passwordHash) return null;
 
   const isValid = await compare(password, user.passwordHash);
   if (!isValid) return null;

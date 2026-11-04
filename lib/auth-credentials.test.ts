@@ -104,4 +104,11 @@ describe("verifyCredentials", () => {
     expect(r2).toEqual({ id: inserted.id, email: "foo@bar.com", name: "유저F" });
     expect(r3).toEqual({ id: inserted.id, email: "foo@bar.com", name: "유저F" });
   });
+
+  // [Error] 카카오 사용자 등 passwordHash가 NULL인 행 → compare를 호출하지 않고 null (예외 없음)
+  it("[Error] passwordHash가 NULL인 행이면 compare를 호출하지 않고 null 반환", async () => {
+    await db().insert(users).values({ email: "nohash@test.com", name: "해시없음" });
+
+    await expect(verifyCredentials("nohash@test.com", "anything")).resolves.toBeNull();
+  });
 });

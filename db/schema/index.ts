@@ -1,4 +1,5 @@
 export * from "./users";
+export * from "./user-identities";
 export * from "./categories";
 export * from "./strategies";
 export * from "./tasks";

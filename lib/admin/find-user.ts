@@ -7,7 +7,7 @@ import type { Db, Tx } from "@/db";
 // 관리자에게 노출하는 안전한 사용자 view — passwordHash 절대 미포함 (spec §4).
 export type AdminUserView = {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
   emailVerifiedAt: Date | null;
   createdAt: Date;

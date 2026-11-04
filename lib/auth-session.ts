@@ -20,7 +20,7 @@ export function attemptCookieName(): string {
 
 export async function createSessionForUser(user: {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
 }) {
   const cookieName = sessionCookieName();

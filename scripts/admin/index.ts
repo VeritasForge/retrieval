@@ -112,8 +112,8 @@ program
     let verified = false;
     try {
       const res = await resetUserPassword(db, email, newPw);
-      verified = await verifyUserPassword(db, res.email, newPw);
-      auditLog("reset-password", res.email, verified);
+      verified = await verifyUserPassword(db, normalizeForStorageUse(email), newPw);
+      auditLog("reset-password", res.email ?? "-", verified);
     } catch (e) {
       auditLog("reset-password", normalizeForStorageUse(email), false);
       p.log.error(e instanceof Error ? e.message : String(e));

@@ -120,7 +120,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   // 성공: users INSERT + seedDefaults + pending DELETE (원자 트랜잭션)
-  let user: { id: string; email: string; name: string };
+  let user: { id: string; email: string | null; name: string };
   try {
     user = await db.transaction(async (tx) => {
       const [u] = await tx

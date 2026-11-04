@@ -28,7 +28,7 @@ describe("resetUserPassword", () => {
       .from(users)
       .where(eq(users.email, email))
       .limit(1);
-    return u.passwordHash;
+    return u.passwordHash as string; // 스키마상 nullable이나 이 describe의 시드 행은 항상 값이 있다
   }
 
   // [Happy] 존재하는 계정 재설정 → {id,email} 반환 + 새 해시로 compare 성공 + 기존 해시 대체
@@ -132,5 +132,11 @@ describe("verifyUserPassword", () => {
       }),
     } as unknown as Db;
     await expect(verifyUserPassword(brokenDb, "x@e.com", "pw")).rejects.toThrow("db down");
+  });
+
+  // [Error] password_hash가 NULL인 행(카카오 등 비밀번호 없는 계정) → compare 없이 false
+  it("[Error] verifyUserPassword — 해시가 NULL이면 false", async () => {
+    await db.insert(users).values({ email: "nohash@example.com", name: "해시없음" });
+    expect(await verifyUserPassword(dbq(), "nohash@example.com", "anything12")).toBe(false);
   });
 });

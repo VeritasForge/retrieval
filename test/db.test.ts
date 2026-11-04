@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeTestDb } from "./db";
-import { users } from "@/db/schema";
+import { users, userIdentities } from "@/db/schema";
 
 describe("makeTestDb (PGLite 테스트 인프라)", () => {
   // [Happy] 마이그레이션 적용 후 insert/select 동작
@@ -48,5 +48,30 @@ describe("makeTestDb (PGLite 테스트 인프라)", () => {
     await expect(db.insert(users).values(row)).rejects.toThrow(); // 재삽입은 throw
     const rows = await db.select().from(users);
     expect(rows).toHaveLength(1); // unique 제약이 중복을 막아 1행만 남음
+  });
+
+  // [Happy] 카카오 사용자: email·passwordHash 없이 생성. email NULL끼리는 unique 충돌이 없다.
+  it("[Happy] email·passwordHash 없이 사용자를 만들 수 있다 (카카오 사용자)", async () => {
+    const { db } = await makeTestDb();
+    await db.insert(users).values({ name: "카카오1" });
+    await db.insert(users).values({ name: "카카오2" }); // email NULL끼리 unique 충돌 없음
+    expect(await db.select().from(users)).toHaveLength(2);
+  });
+
+  // [Boundary] 같은 소셜 계정은 한 번만 연결된다 (복합 PK)
+  it("[Boundary] 같은 (provider, providerAccountId)는 두 번 저장되지 않는다", async () => {
+    const { db } = await makeTestDb();
+    const [u] = await db.insert(users).values({ name: "A" }).returning();
+    await db.insert(userIdentities).values({ userId: u.id, provider: "kakao", providerAccountId: "1" });
+    await expect(
+      db.insert(userIdentities).values({ userId: u.id, provider: "kakao", providerAccountId: "1" }),
+    ).rejects.toThrow();
+  });
+
+  // [Boundary] drizzle 스냅샷이 추적하지 않는 수동 expression index가 새 마이그레이션 이후에도 남아 있다
+  it("[Boundary] 수동 관리 index users_email_lower_idx가 유지된다", async () => {
+    const { client } = await makeTestDb();
+    const r = await client.query("select indexname from pg_indexes where indexname = 'users_email_lower_idx'");
+    expect(r.rows).toHaveLength(1);
   });
 });
