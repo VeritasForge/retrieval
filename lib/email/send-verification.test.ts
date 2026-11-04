@@ -1,52 +1,43 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-// Resend mock: vi.hoisted로 팩토리 내부에서 안전하게 참조
-const { mockEmailsSend } = vi.hoisted(() => ({
-  mockEmailsSend: vi.fn(),
+// 발송 transport mock: vi.hoisted로 팩토리 내부에서 안전하게 참조
+const { mockSendMail } = vi.hoisted(() => ({
+  mockSendMail: vi.fn(),
 }));
 
-vi.mock("resend", () => {
-  return {
-    Resend: class MockResend {
-      emails = { send: mockEmailsSend };
-    },
-  };
-});
+vi.mock("@/lib/email/transport", () => ({
+  sendMail: mockSendMail,
+}));
 
 import { sendVerificationEmail } from "./send-verification";
 
 describe("sendVerificationEmail", () => {
   let errSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    vi.unstubAllEnvs();
-    mockEmailsSend.mockReset();
+    mockSendMail.mockReset();
     errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
     errSpy.mockRestore();
   });
 
-  // [Happy] 정상 발송 → true (+ 페이로드 검증: from/to/subject/text)
+  // [Happy] 정상 발송 → true (+ 페이로드 검증: to/subject/text)
   it("[Happy] 정상 발송 → true", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
-    mockEmailsSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
+    mockSendMail.mockResolvedValue({ ok: true });
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(true);
-    expect(mockEmailsSend).toHaveBeenCalledWith({
-      from: "noreply@example.com",
+    expect(mockSendMail).toHaveBeenCalledWith({
       to: "user@example.com",
       subject: "[Retrieval] 가입 인증 코드",
       text: expect.stringContaining("123456"),
     });
   });
 
-  // [Boundary] RESEND_API_KEY 부재 → false (환경변수 없음)
-  it("[Boundary] RESEND_API_KEY 미설정 → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Boundary] 발송 설정 부재(GMAIL_USER/GMAIL_APP_PASSWORD) → false
+  it("[Boundary] 발송 설정 미설정(missing_config) → false", async () => {
+    mockSendMail.mockResolvedValue({ ok: false, reason: "missing_config" });
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
@@ -57,50 +48,33 @@ describe("sendVerificationEmail", () => {
     );
   });
 
-  // [Boundary] RESEND_FROM 미설정 → false
-  it("[Boundary] RESEND_FROM 미설정 → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "");
-
-    const result = await sendVerificationEmail("user@example.com", "123456");
-    expect(result).toBe(false);
-  });
-
-  // [Error] Resend가 error 객체를 반환 → false
-  it("[Error] Resend error 객체 반환 → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
-    mockEmailsSend.mockResolvedValue({ data: null, error: { statusCode: 500, message: "Internal Server Error" } });
+  // [Error] SMTP가 실패를 반환 → false
+  it("[Error] SMTP 오류 반환(smtp_error) → false", async () => {
+    mockSendMail.mockResolvedValue({ ok: false, reason: "smtp_error", detail: "Invalid login" });
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
     expect(errSpy).toHaveBeenCalledWith(
       "[email] send_failed",
-      expect.objectContaining({ channel: "verification", reason: "resend_error" }),
+      expect.objectContaining({ channel: "verification", reason: "smtp_error", detail: "Invalid login" }),
     );
   });
 
-  // [Error] timeout — send가 5초 이내 응답하지 않음 → false
-  it("[Error] timeout (hanging Promise) → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
-    // never resolves
-    mockEmailsSend.mockReturnValue(new Promise(() => {}));
+  // [Error] timeout — 타임아웃은 transport(connection/greeting/socket 5초)가 smtp_error로 돌려준다 → false
+  it("[Error] timeout (smtp_error로 반환) → false", async () => {
+    mockSendMail.mockResolvedValue({ ok: false, reason: "smtp_error", detail: "Connection timeout" });
 
-    vi.useFakeTimers();
-    const promise = sendVerificationEmail("user@example.com", "123456");
-    await vi.runAllTimersAsync();
-    const result = await promise;
-    vi.useRealTimers();
-
+    const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith(
+      "[email] send_failed",
+      expect.objectContaining({ channel: "verification", reason: "smtp_error", detail: "Connection timeout" }),
+    );
   });
 
-  // [Error] send가 예외를 throw → false
-  it("[Error] Resend가 예외 throw → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
-    mockEmailsSend.mockRejectedValue(new Error("network error"));
+  // [Error] transport가 예외를 throw → false
+  it("[Error] transport가 예외 throw → false", async () => {
+    mockSendMail.mockRejectedValue(new Error("network error"));
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);
@@ -110,11 +84,9 @@ describe("sendVerificationEmail", () => {
     );
   });
 
-  // [Error] send가 non-Error 값(문자열)을 throw → false (String(err) 분기 커버)
-  it("[Error] Resend가 non-Error 값 throw → false", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
-    mockEmailsSend.mockRejectedValue("string failure");
+  // [Error] transport가 non-Error 값(문자열)을 throw → false (String(err) 분기 커버)
+  it("[Error] transport가 non-Error 값 throw → false", async () => {
+    mockSendMail.mockRejectedValue("string failure");
 
     const result = await sendVerificationEmail("user@example.com", "123456");
     expect(result).toBe(false);

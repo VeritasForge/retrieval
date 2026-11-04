@@ -8,7 +8,7 @@
 - **인증**: NextAuth(Auth.js) v5 + `@auth/drizzle-adapter`
 - **DB / ORM**: PostgreSQL + Drizzle ORM
 - **UI**: Tailwind CSS 4, `@base-ui/react`(Radix UI 아님), shadcn, Zustand, SWR
-- **이메일**: Resend
+- **이메일**: Gmail SMTP (Nodemailer)
 - **테스트**: Vitest, Testing Library
 
 ## 시작하기
@@ -38,10 +38,10 @@ cp .env.example .env.local
 | `AUTH_SECRET` | NextAuth 세션 쿠키 서명/암호화 키 | `openssl rand -base64 32` |
 | `OTP_PEPPER` | 회원가입 이메일 인증코드(OTP)를 해싱할 때 쓰는 서버 전용 비밀키. DB에는 OTP 원문 대신 이 키로 만든 HMAC 해시만 저장됨 | `openssl rand -base64 32` |
 | `OTP_PEPPER_VERSION` | `OTP_PEPPER` 로테이션(교체)용 버전 번호. 최초에는 `1` | 로테이션 시에만 증가 |
-| `RESEND_API_KEY` | 회원가입 인증 메일 발송에 사용하는 [Resend](https://resend.com/api-keys) API 키 | Resend 대시보드에서 발급 |
-| `RESEND_FROM` | 발신자 주소 | 아래 "이메일 발송 제약" 참고 |
+| `GMAIL_USER` | 회원가입 인증 메일을 발송하는 Gmail 주소(발신자 주소로도 사용됨) | 발송에 쓸 Gmail 계정 |
+| `GMAIL_APP_PASSWORD` | 위 Gmail 계정의 Google 앱 비밀번호(16자리). 일반 로그인 비밀번호가 아님 | Google 계정 > 보안 > 2단계 인증 켜기 > [앱 비밀번호](https://myaccount.google.com/apppasswords) 발급 |
 
-**이메일 발송 제약 (도메인 미인증 시)**: 커스텀 도메인을 Resend에 인증하지 않았다면 `RESEND_FROM`은 `onboarding@resend.dev`로 고정해야 하며, 이 경우 **본인 Resend 계정에 등록된 이메일 주소로만** 발송됩니다(임의의 테스트 이메일 주소로는 발송 불가). 여러 계정으로 회원가입 플로우를 테스트하려면 커스텀 도메인을 인증해야 합니다.
+**이메일 발송 제약 (Gmail SMTP)**: 메일은 `smtp.gmail.com:465`로 `GMAIL_USER` 계정에서 발송되므로 발신자 주소를 바꿀 수 없고, 앱 비밀번호를 발급하려면 해당 계정에 2단계 인증이 켜져 있어야 합니다. 개인 Gmail 계정은 하루 발송량 한도가 있어 대량 발송에는 적합하지 않습니다.
 
 ### 3. 데이터베이스 실행 및 마이그레이션
 
@@ -114,12 +114,12 @@ npm run admin -- reset-password <email>  # 대화형 비밀번호 재설정 (재
 Vercel(Hobby, CLI 수동 배포) + Neon(무료, Vercel Marketplace 연동)에 배포되어 있습니다.
 
 - **프로덕션 URL**: https://retrieval-sigma.vercel.app
-- **필수 Production 환경변수**: `DATABASE_URL`(Neon 연동 시 자동 등록), `AUTH_SECRET`, `OTP_PEPPER`, `OTP_PEPPER_VERSION`, `RESEND_API_KEY`, `RESEND_FROM`, `APP_HOSTS`
+- **필수 Production 환경변수**: `DATABASE_URL`(Neon 연동 시 자동 등록), `AUTH_SECRET`, `OTP_PEPPER`, `OTP_PEPPER_VERSION`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `AUTH_KAKAO_ID`, `AUTH_KAKAO_SECRET`, `APP_HOSTS`
   - ⚠️ `APP_HOSTS`(배포 도메인 목록, 예: `retrieval-sigma.vercel.app`)를 빠뜨리면 `lib/utils.ts`의 same-origin 검사(`assertSameOriginJsonRequest`)가 실패해 회원가입 API가 403을 반환합니다.
   - `AUTH_SECRET`·`OTP_PEPPER`는 로컬 개발용과 별도의 값을 사용해야 합니다.
 - **배포**: `npm run deploy`
 - **마이그레이션**: `npm run deploy:migrate`
-- **TODO**: 현재 `RESEND_FROM=onboarding@resend.dev`라 인증 메일이 본인 Resend 계정 이메일로만 발송됨. 다른 사용자도 가입 가능하게 하려면 Resend에 커스텀 도메인을 인증해야 함.
+- **TODO**: 현재 개인 Gmail 계정(`GMAIL_USER`)으로 발송하므로 하루 발송 한도가 있음. 가입자가 늘어 한도를 넘기면 커스텀 도메인 기반 발송 서비스로 옮겨야 함.
 
 ## 라이선스
 

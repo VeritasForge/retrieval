@@ -2,18 +2,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // vi.hoisted로 팩토리/mock 내부에서 안전하게 참조
-const { mockEmailsSend, mockCheckDailyLimitForNotify } = vi.hoisted(() => ({
-  mockEmailsSend: vi.fn(),
+const { mockSendMail, mockCheckDailyLimitForNotify } = vi.hoisted(() => ({
+  mockSendMail: vi.fn(),
   mockCheckDailyLimitForNotify: vi.fn(),
 }));
 
-vi.mock("resend", () => {
-  return {
-    Resend: class MockResend {
-      emails = { send: mockEmailsSend };
-    },
-  };
-});
+vi.mock("@/lib/email/transport", () => ({
+  sendMail: mockSendMail,
+}));
 
 vi.mock("@/lib/rate-limit", () => ({
   checkDailyLimitForNotify: mockCheckDailyLimitForNotify,
@@ -25,8 +21,7 @@ describe("notifyAlreadySigned", () => {
   let errSpy: ReturnType<typeof vi.spyOn>;
   let warnSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    vi.unstubAllEnvs();
-    mockEmailsSend.mockReset();
+    mockSendMail.mockReset();
     mockCheckDailyLimitForNotify.mockReset();
     errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -36,85 +31,73 @@ describe("notifyAlreadySigned", () => {
     warnSpy.mockRestore();
   });
 
-  // [Happy] dedupe 통과 → Resend 발송 호출
-  it("[Happy] dedupe 통과(ok:true) → Resend 발송 호출", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Happy] dedupe 통과 → 발송 호출
+  it("[Happy] dedupe 통과(ok:true) → 발송 호출", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
-    mockEmailsSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
+    mockSendMail.mockResolvedValue({ ok: true });
 
     await notifyAlreadySigned("user@example.com", "user-key");
 
-    expect(mockEmailsSend).toHaveBeenCalledOnce();
-    expect(mockEmailsSend).toHaveBeenCalledWith({
-      from: "noreply@example.com",
+    expect(mockSendMail).toHaveBeenCalledOnce();
+    expect(mockSendMail).toHaveBeenCalledWith({
       to: "user@example.com",
       subject: "[Retrieval] 이미 가입된 계정 안내",
       text: expect.stringContaining("이미 Retrieval에 가입"),
     });
   });
 
-  // [Boundary] dedupe 차단(ok:false) → Resend 미호출
-  it("[Boundary] dedupe 차단(ok:false) → Resend 미호출", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Boundary] dedupe 차단(ok:false) → 발송 미호출
+  it("[Boundary] dedupe 차단(ok:false) → 발송 미호출", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: false });
 
     await notifyAlreadySigned("user@example.com", "user-key");
 
-    expect(mockEmailsSend).not.toHaveBeenCalled();
+    expect(mockSendMail).not.toHaveBeenCalled();
   });
 
-  // [Boundary] RESEND_API_KEY 미설정 → checkDailyLimit 이후 silent return (예외 없음)
-  it("[Boundary] RESEND_API_KEY 미설정 → 예외 없이 return", async () => {
-    vi.stubEnv("RESEND_API_KEY", "");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Boundary] 발송 설정 미설정 → checkDailyLimit 이후 silent return (예외 없음)
+  it("[Boundary] 발송 설정 미설정(missing_config) → 예외 없이 return", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
+    mockSendMail.mockResolvedValue({ ok: false, reason: "missing_config" });
 
     await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
-    expect(mockEmailsSend).not.toHaveBeenCalled();
     // 안내 메일 미설정은 의도적 skip → 구조화 warn (실패 아님)
     expect(warnSpy).toHaveBeenCalledWith(
       "[email] send_skipped",
       expect.objectContaining({ channel: "already_signed", reason: "missing_config" }),
     );
+    expect(errSpy).not.toHaveBeenCalled();
   });
 
-  // [Error] Resend가 error 반환 → silent (예외 throw 없음, void 반환)
-  it("[Error] Resend error 반환 → silent (예외 없음)", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Error] SMTP 오류 반환 → silent (예외 throw 없음, void 반환)
+  it("[Error] SMTP 오류 반환(smtp_error) → silent (예외 없음)", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
-    mockEmailsSend.mockResolvedValue({ data: null, error: { statusCode: 429, message: "Rate limited" } });
+    mockSendMail.mockResolvedValue({ ok: false, reason: "smtp_error", detail: "Rate limited" });
 
     await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
     // 구조화 실패 로그 계약 (rl-verify F-B)
     expect(errSpy).toHaveBeenCalledWith(
       "[email] send_failed",
-      expect.objectContaining({ channel: "already_signed", reason: "resend_error" }),
+      expect.objectContaining({ channel: "already_signed", reason: "smtp_error", detail: "Rate limited" }),
     );
   });
 
-  // [Error] timeout — send가 5초 응답 없음 → silent (예외 throw 없음)
-  it("[Error] timeout (hanging Promise) → silent", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Error] timeout — 타임아웃은 transport(connection/greeting/socket 5초)가 smtp_error로 돌려준다 → silent
+  it("[Error] timeout (smtp_error로 반환) → silent", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
-    mockEmailsSend.mockReturnValue(new Promise(() => {}));
+    mockSendMail.mockResolvedValue({ ok: false, reason: "smtp_error", detail: "Connection timeout" });
 
-    vi.useFakeTimers();
-    const promise = notifyAlreadySigned("user@example.com", "user-key");
-    await vi.runAllTimersAsync();
-    await expect(promise).resolves.toBeUndefined();
-    vi.useRealTimers();
+    await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
+    expect(errSpy).toHaveBeenCalledWith(
+      "[email] send_failed",
+      expect.objectContaining({ channel: "already_signed", reason: "smtp_error" }),
+    );
   });
 
-  // [Error] Resend가 예외 throw → silent (예외 전파 없음)
-  it("[Error] Resend 예외 throw → silent (예외 전파 없음)", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Error] transport가 예외 throw → silent (예외 전파 없음)
+  it("[Error] transport 예외 throw → silent (예외 전파 없음)", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
-    mockEmailsSend.mockRejectedValue(new Error("connection refused"));
+    mockSendMail.mockRejectedValue(new Error("connection refused"));
 
     await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
     expect(errSpy).toHaveBeenCalledWith(
@@ -123,12 +106,10 @@ describe("notifyAlreadySigned", () => {
     );
   });
 
-  // [Error] Resend가 non-Error 값(문자열) throw → silent (String(err) 분기 커버)
-  it("[Error] Resend non-Error 값 throw → silent", async () => {
-    vi.stubEnv("RESEND_API_KEY", "test-key");
-    vi.stubEnv("RESEND_FROM", "noreply@example.com");
+  // [Error] transport가 non-Error 값(문자열) throw → silent (String(err) 분기 커버)
+  it("[Error] transport non-Error 값 throw → silent", async () => {
     mockCheckDailyLimitForNotify.mockResolvedValue({ ok: true });
-    mockEmailsSend.mockRejectedValue("string failure");
+    mockSendMail.mockRejectedValue("string failure");
 
     await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
   });

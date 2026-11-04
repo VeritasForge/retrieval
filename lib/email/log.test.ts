@@ -13,12 +13,12 @@ describe("logEmailFailure", () => {
 
   // [Happy] channel+reason+detail → 단일 `[email] send_failed` 구조화 이벤트
   it("[Happy] detail 포함 → 구조화 이벤트 기록", () => {
-    logEmailFailure("verification", "resend_error", { statusCode: 500 });
+    logEmailFailure("verification", "smtp_error", { statusCode: 500 });
     expect(errSpy).toHaveBeenCalledWith(
       "[email] send_failed",
       expect.objectContaining({
         channel: "verification",
-        reason: "resend_error",
+        reason: "smtp_error",
         detail: { statusCode: 500 },
         ts: expect.any(String),
       }),

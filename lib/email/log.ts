@@ -4,7 +4,7 @@
 // 알림 임계·라우팅 자체는 관측 인프라(배포) 책임이며, 여기서는 관측 가능한 신호만 보장한다.
 
 export type EmailChannel = "verification" | "already_signed";
-export type EmailFailureReason = "missing_config" | "resend_error" | "exception";
+export type EmailFailureReason = "missing_config" | "smtp_error" | "exception";
 
 export function logEmailFailure(
   channel: EmailChannel,
