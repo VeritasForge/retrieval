@@ -63,6 +63,18 @@ describe("getAuthUserId", () => {
 
     await expect(getAuthUserId()).rejects.toThrow("auth backend down");
   });
+
+  // 소셜 가입 대기 세션은 아직 계정이 없으므로 인증된 사용자로 취급하지 않는다
+  it("[Error] 대기 세션(user.id 없음, pendingSocialSignup true) → getAuthUserId() null", async () => {
+    mockedAuth.mockResolvedValue({
+      user: {},
+      pendingSocialSignup: true,
+      expires: "2099-01-01",
+    } as never);
+
+    const result = await getAuthUserId();
+    expect(result).toBeNull();
+  });
 });
 
 describe("unauthorized", () => {

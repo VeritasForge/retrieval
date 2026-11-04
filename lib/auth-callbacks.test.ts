@@ -63,5 +63,31 @@ describe("sessionCallback", () => {
     expect(result).toBe(session);
   });
 
+  // [Happy] 소셜 가입 대기 토큰 → 대기 플래그만 노출, 회원번호는 session에 넣지 않는다
+  it("[Happy] pendingSocial 있는 토큰 → pendingSocialSignup true, user.id undefined, session에 providerAccountId 문자열이 어디에도 없음(JSON.stringify 검사)", () => {
+    const session = { user: { id: "" }, expires: "2099-01-01" } as Session;
+    const token = {
+      sub: "4123",
+      pendingSocial: { provider: "kakao", providerAccountId: "4123" },
+    } as JWT;
+
+    const result = sessionCallback({ session, token });
+
+    expect(result.pendingSocialSignup).toBe(true);
+    expect(result.user.id).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("4123");
+  });
+
+  // [Boundary] 정식 토큰 → 대기 플래그 false
+  it("[Boundary] 정식 토큰 → pendingSocialSignup false", () => {
+    const session = { user: { id: "" }, expires: "2099-01-01" } as Session;
+    const token = { sub: "user-7", id: "user-7" } as JWT;
+
+    const result = sessionCallback({ session, token });
+
+    expect(result.pendingSocialSignup).toBe(false);
+    expect(result.user.id).toBe("user-7");
+  });
+
   // [Error] 외부 호출/IO 부재로 예외 케이스 없음 (순수 객체 매핑 함수) — CLAUDE.md 단순 Task 예외 조항
 });
