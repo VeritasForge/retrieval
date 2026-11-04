@@ -106,10 +106,10 @@ describe("SocialSignupPage", () => {
     await waitFor(() => expect(pushSpy).toHaveBeenCalledWith("/"));
   });
 
-  // [Happy] 다른 방법으로 로그인 → signOut({ callbackUrl: "/login" })
-  it("[Happy] 다른 방법으로 로그인 → signOut(callbackUrl /login)", () => {
+  // [Happy] 다른 방법으로 로그인 → signOut({ redirectTo: "/login" })
+  it("[Happy] 다른 방법으로 로그인 → signOut(redirectTo /login)", () => {
     render(<SocialSignupPage />);
     fireEvent.click(screen.getByRole("button", { name: "다른 방법으로 로그인" }));
-    expect(signOutSpy).toHaveBeenCalledWith({ callbackUrl: "/login" });
+    expect(signOutSpy).toHaveBeenCalledWith({ redirectTo: "/login" });
   });
 });

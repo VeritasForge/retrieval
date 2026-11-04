@@ -86,7 +86,7 @@ export default function SocialSignupPage() {
               <Button
                 type="button"
                 variant="link"
-                onClick={() => signOut({ callbackUrl: "/login" })}
+                onClick={() => signOut({ redirectTo: "/login" })}
               >
                 다른 방법으로 로그인
               </Button>
