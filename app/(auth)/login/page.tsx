@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { OrDivider, SocialLoginButtons } from "@/components/auth/social-login-buttons";
+import { useLoginHints } from "@/lib/use-login-hints";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { lastMethod, hasAuthError } = useLoginHints();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -56,6 +60,15 @@ export default function LoginPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
+            <SocialLoginButtons lastMethod={lastMethod} />
+            {hasAuthError && (
+              <p className="neon-text-pink mt-3 text-xs uppercase tracking-wider">
+                ! 카카오 로그인에 실패했습니다. 다시 시도해 주세요.
+              </p>
+            )}
+            <div className="my-4">
+              <OrDivider />
+            </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-xs uppercase tracking-widest">
@@ -74,13 +87,21 @@ export default function LoginPage() {
                   ! {error}
                 </p>
               )}
-              <Button
-                type="submit"
-                className="neon-glow w-full uppercase tracking-[0.2em]"
-                disabled={loading}
-              >
-                {loading ? "▸▸ connecting…" : "▸ enter"}
-              </Button>
+              {/* 배지는 버튼 밖 형제로 둔다 — 버튼 이름(enter)을 오염시키지 않기 위함 */}
+              <div className="relative">
+                <Button
+                  type="submit"
+                  className="neon-glow w-full uppercase tracking-[0.2em]"
+                  disabled={loading}
+                >
+                  {loading ? "▸▸ connecting…" : "▸ enter"}
+                </Button>
+                {lastMethod === "email" && (
+                  <Badge className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+                    최근 사용
+                  </Badge>
+                )}
+              </div>
             </form>
             <p className="mt-5 text-center text-xs uppercase tracking-widest text-muted-foreground">
               계정이 없으신가요?{" "}

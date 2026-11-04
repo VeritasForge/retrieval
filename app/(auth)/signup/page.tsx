@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { OrDivider, SocialLoginButtons } from "@/components/auth/social-login-buttons";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -77,6 +78,10 @@ export default function SignupPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
+            <SocialLoginButtons />
+            <div className="my-4">
+              <OrDivider />
+            </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="name" className="text-xs uppercase tracking-widest">

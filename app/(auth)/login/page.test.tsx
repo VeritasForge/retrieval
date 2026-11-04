@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@/test/render";
 
 // next/navigation useRouter mock — router.push("/") 검증
@@ -107,5 +107,58 @@ describe("LoginPage", () => {
     render(<LoginPage />);
     fillAndSubmit();
     await waitFor(() => expect(pushSpy).toHaveBeenCalledWith("/"));
+  });
+});
+
+describe("LoginPage — 소셜 로그인", () => {
+  beforeEach(() => {
+    pushSpy.mockClear();
+    signInSpy.mockReset();
+  });
+  afterEach(() => {
+    document.cookie = "last-login-method=; max-age=0; path=/";
+    window.history.replaceState(null, "", "/");
+  });
+
+  // [Happy] 카카오 버튼 + 또는 구분선이 이메일 폼 위에 렌더되고, 클릭 시 signIn("kakao")
+  it("[Happy] 카카오 로그인 버튼 렌더 + 클릭 → signIn(kakao)", () => {
+    render(<LoginPage />);
+    expect(screen.getByText("또는")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "카카오 로그인" }));
+    expect(signInSpy).toHaveBeenCalledWith("kakao", { redirectTo: "/" });
+  });
+
+  // [Boundary] 쿠키 없음 → 배지/실패 문구 없음
+  it("[Boundary] 쿠키·error 없음 → 최근 사용 배지, 실패 문구 없음", () => {
+    render(<LoginPage />);
+    expect(screen.queryByText("최근 사용")).toBeNull();
+    expect(screen.queryByText(/카카오 로그인에 실패했습니다/)).toBeNull();
+  });
+
+  // [Happy] 쿠키 email → 이메일 폼 쪽에 최근 사용 배지
+  it("[Happy] 쿠키 email → 이메일 폼 안에 최근 사용 배지", () => {
+    document.cookie = "last-login-method=email; path=/";
+    render(<LoginPage />);
+    const badge = screen.getByText("최근 사용");
+    expect(badge.closest("form")).not.toBeNull();
+    // 배지는 버튼 밖에 있어 버튼 이름(enter)을 오염시키지 않는다
+    expect(screen.getByRole("button", { name: "▸ enter" })).toBeTruthy();
+  });
+
+  // [Happy] 쿠키 kakao → 카카오 버튼 쪽에 배지 (이메일 폼 밖)
+  it("[Happy] 쿠키 kakao → 배지가 이메일 폼 밖(카카오 버튼 쪽)에 표시", () => {
+    document.cookie = "last-login-method=kakao; path=/";
+    render(<LoginPage />);
+    const badge = screen.getByText("최근 사용");
+    expect(badge.closest("form")).toBeNull();
+  });
+
+  // [Error] ?error=OAuthCallbackError → 카카오 로그인 실패 문구
+  it("[Error] ?error= 있으면 카카오 로그인 실패 문구 표시", () => {
+    window.history.replaceState(null, "", "/login?error=OAuthCallbackError");
+    render(<LoginPage />);
+    expect(
+      screen.getByText("! 카카오 로그인에 실패했습니다. 다시 시도해 주세요.")
+    ).toBeTruthy();
   });
 });

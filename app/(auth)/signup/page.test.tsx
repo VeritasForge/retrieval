@@ -165,3 +165,23 @@ describe("SignupPage", () => {
     expect(sessionStorage.getItem("signupEmail")).toBeNull();
   });
 });
+
+describe("SignupPage — 소셜 가입", () => {
+  // [Happy] 카카오 버튼 + 또는 구분선 렌더
+  it("[Happy] 카카오 로그인 버튼 + 또는 구분선 렌더", () => {
+    render(<SignupPage />);
+    expect(screen.getByRole("button", { name: "카카오 로그인" })).toBeTruthy();
+    expect(screen.getByText("또는")).toBeTruthy();
+  });
+
+  // [Boundary] 가입 화면에서는 최근 로그인 쿠키가 있어도 배지를 표시하지 않는다
+  it("[Boundary] 쿠키 kakao여도 최근 사용 배지 미표시", () => {
+    document.cookie = "last-login-method=kakao; path=/";
+    try {
+      render(<SignupPage />);
+      expect(screen.queryByText("최근 사용")).toBeNull();
+    } finally {
+      document.cookie = "last-login-method=; max-age=0; path=/";
+    }
+  });
+});
