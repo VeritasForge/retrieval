@@ -102,7 +102,7 @@ describe("notifyAlreadySigned", () => {
     await expect(notifyAlreadySigned("user@example.com", "user-key")).resolves.toBeUndefined();
     expect(errSpy).toHaveBeenCalledWith(
       "[email] send_failed",
-      expect.objectContaining({ channel: "already_signed", reason: "exception", detail: "connection refused" }),
+      expect.objectContaining({ channel: "already_signed", reason: "exception", detail: "Error" }),
     );
   });
 

@@ -1,4 +1,4 @@
-import { logEmailFailure } from "./log";
+import { logEmailFailure, safeErrorDetail } from "./log";
 import { sendMail } from "./transport";
 
 export async function sendVerificationEmail(to: string, code: string): Promise<boolean> {
@@ -14,7 +14,7 @@ export async function sendVerificationEmail(to: string, code: string): Promise<b
     }
     return true;
   } catch (err) {
-    logEmailFailure("verification", "exception", err instanceof Error ? err.message : String(err));
+    logEmailFailure("verification", "exception", safeErrorDetail(err));
     return false;
   }
 }

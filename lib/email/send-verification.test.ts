@@ -80,7 +80,7 @@ describe("sendVerificationEmail", () => {
     expect(result).toBe(false);
     expect(errSpy).toHaveBeenCalledWith(
       "[email] send_failed",
-      expect.objectContaining({ channel: "verification", reason: "exception", detail: "network error" }),
+      expect.objectContaining({ channel: "verification", reason: "exception", detail: "Error" }),
     );
   });
 

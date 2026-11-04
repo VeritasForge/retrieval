@@ -1,5 +1,5 @@
 import { checkDailyLimitForNotify } from "@/lib/rate-limit";
-import { logEmailFailure } from "./log";
+import { logEmailFailure, safeErrorDetail } from "./log";
 import { sendMail } from "./transport";
 
 /**
@@ -34,6 +34,6 @@ export async function notifyAlreadySigned(toEmailStorage: string, toKey: string)
     }
     logEmailFailure("already_signed", result.reason, result.detail);
   } catch (err) {
-    logEmailFailure("already_signed", "exception", err instanceof Error ? err.message : String(err));
+    logEmailFailure("already_signed", "exception", safeErrorDetail(err));
   }
 }

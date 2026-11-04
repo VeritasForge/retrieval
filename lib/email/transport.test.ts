@@ -72,25 +72,53 @@ describe("sendMail", () => {
     expect(mockCreateTransport).not.toHaveBeenCalled();
   });
 
-  // [Error] sendMail이 Error로 reject → smtp_error + detail = 메시지
-  it("[Error] sendMail이 Error reject → smtp_error + detail", async () => {
+  // [Error] sendMail이 Error로 reject → smtp_error + detail = code·responseCode 요약 (message 미사용)
+  it("[Error] sendMail이 Error reject → smtp_error + code/responseCode detail", async () => {
     vi.stubEnv("GMAIL_USER", "sender@gmail.com");
     vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
-    mockSendMail.mockRejectedValue(new Error("Invalid login"));
+    mockSendMail.mockRejectedValue(Object.assign(new Error("Invalid login"), { code: "EAUTH", responseCode: 535 }));
 
     const result = await sendMail(MSG);
 
-    expect(result).toEqual({ ok: false, reason: "smtp_error", detail: "Invalid login" });
+    expect(result).toEqual({ ok: false, reason: "smtp_error", detail: "EAUTH 535" });
   });
 
-  // [Error] sendMail이 non-Error(문자열)로 reject → detail 문자열 (String(err) 분기)
-  it("[Error] sendMail이 문자열 reject → detail 문자열", async () => {
+  // [Error] 개인정보: message에 수신자 주소가 들어 있어도 detail에는 주소가 없고 code만 남는다
+  it("[Error] 수신자 주소가 담긴 message → detail에 주소 미포함, code 포함", async () => {
+    vi.stubEnv("GMAIL_USER", "sender@gmail.com");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    mockSendMail.mockRejectedValue(
+      Object.assign(new Error('Invalid recipient "victim@example.com"'), { code: "EENVELOPE" }),
+    );
+
+    const result = await sendMail({ ...MSG, to: "victim@example.com" });
+
+    expect(result).toMatchObject({ ok: false, reason: "smtp_error" });
+    const detail = (result as { detail?: string }).detail;
+    expect(detail).toContain("EENVELOPE");
+    expect(detail).not.toContain("victim@example.com");
+    expect(JSON.stringify(result)).not.toContain("victim@example.com");
+  });
+
+  // [Boundary] code 등 구조화 필드가 없는 Error → err.name
+  it("[Boundary] code 없는 Error → detail = err.name", async () => {
+    vi.stubEnv("GMAIL_USER", "sender@gmail.com");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    mockSendMail.mockRejectedValue(new TypeError("boom to victim@example.com"));
+
+    const result = await sendMail(MSG);
+
+    expect(result).toEqual({ ok: false, reason: "smtp_error", detail: "TypeError" });
+  });
+
+  // [Error] sendMail이 non-Error(문자열)로 reject → detail = typeof (값 미포함)
+  it("[Error] sendMail이 문자열 reject → detail = typeof", async () => {
     vi.stubEnv("GMAIL_USER", "sender@gmail.com");
     vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
     mockSendMail.mockRejectedValue("string failure");
 
     const result = await sendMail(MSG);
 
-    expect(result).toEqual({ ok: false, reason: "smtp_error", detail: "string failure" });
+    expect(result).toEqual({ ok: false, reason: "smtp_error", detail: "string" });
   });
 });

@@ -1,10 +1,13 @@
 import { createTransport } from "nodemailer";
+import { safeErrorDetail } from "./log";
 
 // Gmail SMTP(Nodemailer) 발송 어댑터. 호출 측(send-verification, notify-already-signed)은
 // 이 함수의 결과만 보고 로그/반환값을 정한다.
-// 연결·인사·소켓 타임아웃을 각각 5초로 제한해 SMTP 서버가 응답하지 않아도 요청이 매달리지 않게 한다.
+// 연결·인사·소켓(idle) 타임아웃을 각각 5초로 제한한다. 단계별 제한이라 발송 전체 시간의 상한은 아니다.
 const SMTP_TIMEOUT_MS = 5_000;
 
+// detail은 err.code/responseCode/command 같은 구조화 필드만 담는다.
+// err.message에는 수신자 주소(개인정보)가 들어갈 수 있어 로그로 흘리지 않는다.
 export type SendResult =
   | { ok: true }
   | { ok: false; reason: "missing_config" | "smtp_error"; detail?: string };
@@ -35,7 +38,7 @@ export async function sendMail(msg: {
     return {
       ok: false,
       reason: "smtp_error",
-      detail: err instanceof Error ? err.message : String(err),
+      detail: safeErrorDetail(err),
     };
   }
 }

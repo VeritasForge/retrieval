@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { logEmailFailure } from "./log";
+import { logEmailFailure, safeErrorDetail } from "./log";
 
 describe("logEmailFailure", () => {
   let errSpy: ReturnType<typeof vi.spyOn>;
@@ -35,4 +35,26 @@ describe("logEmailFailure", () => {
   });
 
   // [Error] 외부 호출/IO 부재 — 순수 로그 어댑터라 예외 케이스 자연 부재 (CLAUDE.md TDD 사유 명시)
+});
+
+describe("safeErrorDetail", () => {
+  // [Happy] code·responseCode·command를 순서대로 이어 붙인다 (message 미사용)
+  it("[Happy] code+responseCode+command 요약", () => {
+    const err = Object.assign(new Error('Invalid recipient "a@b.com"'), {
+      code: "EENVELOPE",
+      responseCode: 550,
+      command: "RCPT TO",
+    });
+    expect(safeErrorDetail(err)).toBe("EENVELOPE 550 RCPT TO");
+  });
+
+  // [Boundary] 구조화 필드 없음 → err.name
+  it("[Boundary] 구조화 필드 없는 Error → name", () => {
+    expect(safeErrorDetail(new RangeError("x@y.com"))).toBe("RangeError");
+  });
+
+  // [Boundary] Error가 아닌 값 → typeof (값 자체는 포함하지 않음)
+  it("[Boundary] non-Error → typeof", () => {
+    expect(safeErrorDetail("a@b.com")).toBe("string");
+  });
 });

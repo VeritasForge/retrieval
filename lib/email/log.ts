@@ -18,3 +18,20 @@ export function logEmailFailure(
     ts: new Date().toISOString(),
   });
 }
+
+// 발송 오류를 로그에 남길 때 쓰는 개인정보 안전 요약. Error.message·String(err)에는
+// Nodemailer/SMTP 서버가 수신자 주소를 그대로 넣을 수 있어(예: `Invalid recipient "a@b.com"`) 쓰지 않는다.
+// 고정 토큰인 code·responseCode·command만 이어 붙이고(예: "EAUTH 535", "EENVELOPE"),
+// 없으면 err.name, Error가 아니면 typeof를 반환한다.
+export function safeErrorDetail(err: unknown): string {
+  if (!(err instanceof Error)) return typeof err;
+  const { code, responseCode, command } = err as Error & {
+    code?: unknown;
+    responseCode?: unknown;
+    command?: unknown;
+  };
+  const parts = [code, responseCode, command].filter(
+    (v): v is string | number => typeof v === "string" || typeof v === "number",
+  );
+  return parts.length > 0 ? parts.join(" ") : err.name;
+}
