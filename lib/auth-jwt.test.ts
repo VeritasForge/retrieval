@@ -145,4 +145,68 @@ describe("authJwtCallback", () => {
     expect(mockedRecord).not.toHaveBeenCalled();
     expect(mockedFind).not.toHaveBeenCalled();
   });
+  it("[Boundary] account.type이 \"oidc\"인 kakao도 소셜 분기 → 가입 대기 토큰 (이메일 분기로 새지 않는다)", async () => {
+    mockedFind.mockResolvedValue(null);
+
+    const result = await authJwtCallback({
+      token: kakaoDefaultToken(),
+      user: kakaoUser,
+      account: { type: "oidc", provider: "kakao", providerAccountId: "4123" } as Account,
+    });
+
+    expect(result).toEqual({
+      sub: "4123",
+      pendingSocial: { provider: "kakao", providerAccountId: "4123" },
+    });
+    expect(mockedRecord).toHaveBeenCalledWith("kakao");
+    expect(mockedRecord).not.toHaveBeenCalledWith("email");
+  });
+
+  it("[Error] account.type이 \"oidc\"인데 목록에 없는 provider(\"google\") → throw (이메일 세션을 만들지 않는다)", async () => {
+    await expect(
+      authJwtCallback({
+        token: kakaoDefaultToken(),
+        user: kakaoUser,
+        account: { type: "oidc", provider: "google", providerAccountId: "g-1" } as Account,
+      }),
+    ).rejects.toThrow();
+    expect(mockedRecord).not.toHaveBeenCalled();
+    expect(mockedFind).not.toHaveBeenCalled();
+  });
+
+  it("[Security] findUserByIdentity가 params 포함 오류를 던지면 회원번호·params 없는 오류로 다시 던진다", async () => {
+    const leaky = Object.assign(
+      new Error('Failed query: select ... params: kakao,MEMBER-9981234'),
+      { name: "DrizzleQueryError", cause: { code: "57P01" }, params: ["kakao", "MEMBER-9981234"] },
+    );
+    mockedFind.mockRejectedValue(leaky);
+
+    const err = await authJwtCallback({
+      token: kakaoDefaultToken(),
+      user: kakaoUser,
+      account: kakaoAccount("MEMBER-9981234"),
+    }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(Error);
+    const e = err as Error;
+    expect(e.message).toContain("DrizzleQueryError");
+    expect(e.message).toContain("57P01");
+    const dump = e.message + JSON.stringify(e) + String(e.stack) + String(e.cause);
+    expect(dump).not.toContain("MEMBER-9981234");
+    expect(dump).not.toContain("params");
+    expect(e.cause).toBeUndefined();
+  });
+
+  it("[Security] findUserByIdentity가 code 없는 오류를 던져도 코드 없이 정리된 오류로 던진다", async () => {
+    mockedFind.mockRejectedValue(new Error("boom MEMBER-1"));
+
+    const err = (await authJwtCallback({
+      token: kakaoDefaultToken(),
+      user: kakaoUser,
+      account: kakaoAccount("MEMBER-1"),
+    }).catch((e: unknown) => e)) as Error;
+
+    expect(err.message).not.toContain("MEMBER-1");
+    expect(err.message).not.toContain("code");
+  });
 });
