@@ -11,6 +11,7 @@ import {
 } from "@/lib/rate-limit";
 import { verifyOtp, getOtpPepper, getPepperVersion } from "@/lib/otp";
 import { readAttemptCookie, createSessionForUser } from "@/lib/auth-session";
+import { recordLastLoginMethod } from "@/lib/last-login-server";
 import { seedDefaultsForUser } from "@/db/seed-defaults";
 import {
   enforceMinLatency,
@@ -151,6 +152,8 @@ export async function POST(req: Request): Promise<NextResponse> {
     await enforceMinLatency(startMs);
     return NextResponse.json({ ok: true, verified: true, loginRequired: true });
   }
+  // 세션 발급에 성공한 경우에만 기록 — loginRequired fallback은 아직 로그인 상태가 아니다.
+  await recordLastLoginMethod("email");
 
   await enforceMinLatency(startMs);
   return NextResponse.json({ ok: true, verified: true });

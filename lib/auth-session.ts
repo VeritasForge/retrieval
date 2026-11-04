@@ -1,5 +1,6 @@
-import { encode } from "next-auth/jwt"; // @auth/core/jwt 직접 import 금지 — next-auth/jwt re-export
+import { encode, decode } from "next-auth/jwt"; // @auth/core/jwt 직접 import 금지 — next-auth/jwt re-export
 import { cookies } from "next/headers";
+import type { SocialProviderId } from "@/lib/social-providers";
 
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60; // 30일
 export const ATTEMPT_MAX_AGE = 600; // 10분 (pending expiresAt 동기)
@@ -41,6 +42,28 @@ export async function createSessionForUser(user: {
     secure: useSecure,
     maxAge: SESSION_MAX_AGE,
   });
+}
+
+/**
+ * 세션 쿠키(HttpOnly·암호화)에 든 소셜 가입 대기 정보를 읽는다.
+ * 쿠키 없음·해독 실패·대기 정보 없음(정식 세션)·AUTH_SECRET 없음이면 null.
+ * 회원번호는 이 경로로만 얻는다 — 요청 body의 값은 신뢰하지 않는다.
+ */
+export async function readPendingSocial(): Promise<{
+  provider: SocialProviderId;
+  providerAccountId: string;
+} | null> {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) return null;
+  const cookieName = sessionCookieName();
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) return null;
+  try {
+    const payload = await decode({ token, secret, salt: cookieName });
+    return payload?.pendingSocial ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function setAttemptCookie(attemptId: string) {

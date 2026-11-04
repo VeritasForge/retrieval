@@ -53,3 +53,9 @@ export const verifySchema = z
     emailKey: normalizeForKeyUse(email),
     code,
   }));
+
+// 소셜 첫 로그인 후 이름 입력. 이름 규칙은 이메일 가입(signupSchema.name)과 같다.
+// 회원번호는 body로 받지 않는다 — 암호화된 세션 쿠키에서만 읽는다(readPendingSocial).
+export const socialSignupSchema = z.object({
+  name: z.string().min(1).max(50),
+});

@@ -27,10 +27,20 @@ const encodeHolder = vi.hoisted(() => ({
   calls: [] as Array<Record<string, unknown>>,
 }));
 
+// decode()는 테스트별로 반환값·throw를 바꿀 수 있도록 holder의 구현을 호출한다.
+const decodeHolder = vi.hoisted(() => ({
+  calls: [] as Array<Record<string, unknown>>,
+  impl: (async () => null) as () => Promise<unknown>,
+}));
+
 vi.mock("next-auth/jwt", () => ({
   encode: async (params: Record<string, unknown>) => {
     encodeHolder.calls.push(params);
     return "encoded-jwt-token";
+  },
+  decode: async (params: Record<string, unknown>) => {
+    decodeHolder.calls.push(params);
+    return decodeHolder.impl();
   },
 }));
 
@@ -42,6 +52,7 @@ import {
   createSessionForUser,
   setAttemptCookie,
   readAttemptCookie,
+  readPendingSocial,
 } from "./auth-session";
 
 const store = () => cookieHolder.store;
@@ -50,6 +61,8 @@ describe("auth-session", () => {
   beforeEach(() => {
     cookieHolder.store.clear();
     encodeHolder.calls = [];
+    decodeHolder.calls = [];
+    decodeHolder.impl = async () => null;
     process.env.AUTH_SECRET = "test-secret-value";
   });
 
@@ -164,6 +177,64 @@ describe("auth-session", () => {
       vi.stubEnv("NODE_ENV", "development");
       delete process.env.AUTH_SECRET;
       await expect(createSessionForUser(user)).rejects.toThrow("AUTH_SECRET required");
+    });
+  });
+
+  describe("readPendingSocial", () => {
+    const pending = { provider: "kakao", providerAccountId: "4123" };
+    const setSessionCookie = () =>
+      store().set(sessionCookieName(), { value: "pending-jwt-token" });
+
+    // [Happy] 대기 토큰 쿠키 → decode(secret·salt=쿠키 이름) 후 pendingSocial 반환
+    it("[Happy] 대기 토큰이면 pendingSocial 반환", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      setSessionCookie();
+      decodeHolder.impl = async () => ({ sub: "4123", pendingSocial: pending });
+      expect(await readPendingSocial()).toEqual(pending);
+      expect(decodeHolder.calls).toEqual([
+        { token: "pending-jwt-token", secret: "test-secret-value", salt: sessionCookieName() },
+      ]);
+    });
+
+    // [Boundary] 세션 쿠키 없음 → null, decode 미호출
+    it("[Boundary] 세션 쿠키 없으면 null", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      expect(await readPendingSocial()).toBeNull();
+      expect(decodeHolder.calls).toHaveLength(0);
+    });
+
+    // [Error] 해독 실패(throw) → null (예외 전파 안 함)
+    it("[Error] decode가 throw하면 null", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      setSessionCookie();
+      decodeHolder.impl = async () => {
+        throw new Error("JWEDecryptionFailed");
+      };
+      expect(await readPendingSocial()).toBeNull();
+    });
+
+    // [Boundary] 정식 세션 토큰(pendingSocial 없음) → null
+    it("[Boundary] pendingSocial 없는 토큰이면 null", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      setSessionCookie();
+      decodeHolder.impl = async () => ({ sub: "u-1", id: "u-1" });
+      expect(await readPendingSocial()).toBeNull();
+    });
+
+    // [Boundary] decode가 null 반환(만료 등) → null
+    it("[Boundary] decode가 null을 반환하면 null", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      setSessionCookie();
+      expect(await readPendingSocial()).toBeNull();
+    });
+
+    // [Error] AUTH_SECRET 없음 → null, decode 미호출
+    it("[Error] AUTH_SECRET 없으면 null", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      delete process.env.AUTH_SECRET;
+      setSessionCookie();
+      expect(await readPendingSocial()).toBeNull();
+      expect(decodeHolder.calls).toHaveLength(0);
     });
   });
 });

@@ -668,4 +668,29 @@ describe("POST /api/auth/signup/verify", () => {
     const usersInDb = await db().select().from(users);
     expect(usersInDb).toHaveLength(0);
   });
+
+  // ── 최근 로그인 방식 기록 ────────────────────────────────────────────────────
+
+  it("[Happy] 가입 완료 시 last-login-method = \"email\"", async () => {
+    await insertPending();
+    setAttemptCookie();
+
+    const res = await POST(makeReq(validBody));
+
+    expect(await res.json()).toEqual({ ok: true, verified: true });
+    expect(cookieHolder.store.get("last-login-method")?.value).toBe("email");
+  });
+
+  it("[Error] 세션 발급 실패 시 last-login-method 기록 안 함", async () => {
+    const { encode } = await import("next-auth/jwt");
+    vi.mocked(encode).mockRejectedValueOnce(new Error("session error"));
+
+    await insertPending();
+    setAttemptCookie();
+
+    const res = await POST(makeReq(validBody));
+
+    expect(await res.json()).toEqual({ ok: true, verified: true, loginRequired: true });
+    expect(cookieHolder.store.has("last-login-method")).toBe(false);
+  });
 });

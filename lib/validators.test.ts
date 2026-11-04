@@ -8,6 +8,7 @@ import {
   completeReviewSchema,
   signupSchema,
   verifySchema,
+  socialSignupSchema,
 } from "./validators";
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
@@ -395,5 +396,27 @@ describe("verifySchema", () => {
   it("[Boundary] code 정확히 6자리 숫자 → 통과", () => {
     const r = verifySchema.safeParse({ email: "u@e.co", code: "000000" });
     expect(r.success).toBe(true);
+  });
+});
+
+describe("socialSignupSchema", () => {
+  // [Boundary] 이름 1자(min 경계) 통과
+  it("[Boundary] name 1자 통과", () => {
+    expect(socialSignupSchema.safeParse({ name: "a" }).success).toBe(true);
+  });
+
+  // [Boundary] 이름 50자(max 경계) 통과
+  it("[Boundary] name 50자 통과", () => {
+    expect(socialSignupSchema.safeParse({ name: "a".repeat(50) }).success).toBe(true);
+  });
+
+  // [Error] 빈 이름 → 실패
+  it("[Error] name 0자면 실패", () => {
+    expect(socialSignupSchema.safeParse({ name: "" }).success).toBe(false);
+  });
+
+  // [Error] 51자 → 실패
+  it("[Error] name 51자면 실패", () => {
+    expect(socialSignupSchema.safeParse({ name: "a".repeat(51) }).success).toBe(false);
   });
 });
