@@ -5,7 +5,7 @@
 ## 기술 스택
 
 - **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
-- **인증**: NextAuth(Auth.js) v5 + `@auth/drizzle-adapter`
+- **인증**: NextAuth(Auth.js) v5 (JWT 세션, 이메일 + 카카오 로그인)
 - **DB / ORM**: PostgreSQL + Drizzle ORM
 - **UI**: Tailwind CSS 4, `@base-ui/react`(Radix UI 아님), shadcn, Zustand, SWR
 - **이메일**: Gmail SMTP (Nodemailer)
@@ -40,8 +40,22 @@ cp .env.example .env.local
 | `OTP_PEPPER_VERSION` | `OTP_PEPPER` 로테이션(교체)용 버전 번호. 최초에는 `1` | 로테이션 시에만 증가 |
 | `GMAIL_USER` | 회원가입 인증 메일을 발송하는 Gmail 주소(발신자 주소로도 사용됨) | 발송에 쓸 Gmail 계정 |
 | `GMAIL_APP_PASSWORD` | 위 Gmail 계정의 Google 앱 비밀번호(16자리). 일반 로그인 비밀번호가 아님 | Google 계정 > 보안 > 2단계 인증 켜기 > [앱 비밀번호](https://myaccount.google.com/apppasswords) 발급 |
+| `AUTH_KAKAO_ID` | 카카오 로그인 REST API 키 | Kakao Developers > 내 애플리케이션 > [앱] > [플랫폼 키] > [REST API 키] (아래 "카카오 로그인 설정" 참고) |
+| `AUTH_KAKAO_SECRET` | 카카오 로그인 클라이언트 시크릿 코드 | 같은 [REST API 키] 화면의 [클라이언트 시크릿] 코드 |
 
 **이메일 발송 제약 (Gmail SMTP)**: 메일은 `smtp.gmail.com:465`로 `GMAIL_USER` 계정에서 발송되므로 발신자 주소를 바꿀 수 없고, 앱 비밀번호를 발급하려면 해당 계정에 2단계 인증이 켜져 있어야 합니다. 개인 Gmail 계정은 하루 발송량 한도가 있어 대량 발송에는 적합하지 않습니다.
+
+### 카카오 로그인 설정
+
+카카오 로그인을 쓰려면 Kakao Developers에서 앱을 만들고 아래를 설정한 뒤 `AUTH_KAKAO_ID`, `AUTH_KAKAO_SECRET`을 `.env.local`과 Vercel Production에 등록합니다.
+
+1. [Kakao Developers](https://developers.kakao.com)에서 애플리케이션을 만듭니다.
+2. `[카카오 로그인] > [사용 설정]` 상태를 ON으로 켭니다.
+3. `[앱] > [플랫폼 키] > [REST API 키]`에서 카카오 로그인 리다이렉트 URI 두 개를 등록합니다. 등록하지 않으면 로그인 후 카카오가 콜백 주소를 거부합니다.
+   - `http://localhost:3000/api/auth/callback/kakao`
+   - `https://<배포 도메인>/api/auth/callback/kakao` (예: `https://retrieval-sigma.vercel.app/api/auth/callback/kakao`)
+4. 같은 화면에서 `[클라이언트 시크릿]`이 ON인지 확인하고, 그 코드를 `AUTH_KAKAO_SECRET`으로 씁니다. REST API 키는 `AUTH_KAKAO_ID`입니다.
+5. `[동의항목]`은 설정하지 않습니다. 이 앱은 카카오가 주는 이름·이메일·프로필 이미지를 저장하지 않고 회원번호만 사용합니다.
 
 ### 3. 데이터베이스 실행 및 마이그레이션
 
@@ -117,6 +131,7 @@ Vercel(Hobby, CLI 수동 배포) + Neon(무료, Vercel Marketplace 연동)에 �
 - **필수 Production 환경변수**: `DATABASE_URL`(Neon 연동 시 자동 등록), `AUTH_SECRET`, `OTP_PEPPER`, `OTP_PEPPER_VERSION`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `AUTH_KAKAO_ID`, `AUTH_KAKAO_SECRET`, `APP_HOSTS`
   - ⚠️ `APP_HOSTS`(배포 도메인 목록, 예: `retrieval-sigma.vercel.app`)를 빠뜨리면 `lib/utils.ts`의 same-origin 검사(`assertSameOriginJsonRequest`)가 실패해 회원가입 API가 403을 반환합니다.
   - `AUTH_SECRET`·`OTP_PEPPER`는 로컬 개발용과 별도의 값을 사용해야 합니다.
+- **배포 순서**: 반드시 `npm run deploy:migrate`를 **먼저** 실행한 뒤 `npm run deploy`로 코드를 배포합니다. 카카오 로그인 코드는 `user_identities` 테이블(마이그레이션 `0002`)을 조회하므로, 마이그레이션 전에 배포하면 카카오 로그인이 테이블 없음 오류로 실패합니다.
 - **배포**: `npm run deploy`
 - **마이그레이션**: `npm run deploy:migrate`
 - **TODO**: 현재 개인 Gmail 계정(`GMAIL_USER`)으로 발송하므로 하루 발송 한도가 있음. 가입자가 늘어 한도를 넘기면 커스텀 도메인 기반 발송 서비스로 옮겨야 함.
