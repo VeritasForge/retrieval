@@ -58,22 +58,22 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="retro-hero-bg flex min-h-[100dvh] items-center justify-center px-4 py-12">
+    <div className="flex min-h-[100dvh] items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <p className="text-xs tracking-[0.4em] text-muted-foreground uppercase">
+          <p className="text-xs text-muted-foreground">
             ▸ system : register
           </p>
-          <h1 className="neon-text glitch-hover mt-3 text-3xl font-bold uppercase tracking-[0.18em]">
+          <h1 className="mt-3 text-5xl font-semibold tracking-tight">
             Retrieval
           </h1>
-          <p className="mt-2 text-xs tracking-widest text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             new user :: initialize node
           </p>
         </div>
-        <Card className="crt-scanlines neon-glow-pink w-full ring-secondary/40">
-          <CardHeader className="border-b border-secondary/30 pb-3">
-            <CardTitle className="neon-text-pink text-center text-base uppercase tracking-[0.3em]">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle className="text-center text-base">
               ▍ signup
             </CardTitle>
           </CardHeader>
@@ -84,41 +84,41 @@ export default function SignupPage() {
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name" className="text-xs uppercase tracking-widest">
+                <Label htmlFor="name" className="text-xs">
                   ›&nbsp;이름
                 </Label>
                 <Input id="name" name="name" required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-xs uppercase tracking-widest">
+                <Label htmlFor="email" className="text-xs">
                   ›&nbsp;이메일
                 </Label>
                 <Input id="email" name="email" type="email" required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-xs uppercase tracking-widest">
+                <Label htmlFor="password" className="text-xs">
                   ›&nbsp;비밀번호
                 </Label>
                 <Input id="password" name="password" type="password" required minLength={8} />
               </div>
               {error && (
-                <p className="neon-text-pink text-xs uppercase tracking-wider">
+                <p className="text-xs">
                   ! {error}
                 </p>
               )}
               <Button
                 type="submit"
-                className="neon-glow-pink w-full uppercase tracking-[0.2em]"
+                className="w-full"
                 disabled={loading}
               >
                 {loading ? "▸▸ creating…" : "▸ initialize"}
               </Button>
             </form>
-            <p className="mt-5 text-center text-xs uppercase tracking-widest text-muted-foreground">
+            <p className="mt-5 text-center text-xs text-muted-foreground">
               이미 계정이 있으신가요?{" "}
               <Link
                 href="/login"
-                className="text-primary underline decoration-primary/60 underline-offset-4 hover:text-secondary-foreground"
+                className="text-primary underline-offset-4 hover:underline"
               >
                 로그인
               </Link>

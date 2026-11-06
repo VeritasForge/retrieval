@@ -7,9 +7,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-mono-retro);
-  --font-mono: var(--font-mono-retro);
-  --font-heading: var(--font-mono-retro);
+  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), var(--font-noto-kr),
+    "Apple SD Gothic Neo", ui-sans-serif, system-ui, "Malgun Gothic", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
+    monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,100 +50,77 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* ─── Retro-Futurism Theme Tokens ──────────────────────────
-   Palette (DESIGN.md):
-   - Neon Blue   #0080FF   → primary accent
-   - Hot Pink    #FF006E   → destructive / emphasis
-   - Cyan        #00FFFF   → secondary accent / ring
-   - Deep Black  #1A1A2E   → dark surface
-   - Purple      #5D34D0   → accent
-   - 80s Pink    #FF10F0   → highlight
-   - Gold        #FFD700   → premium accent
-   - Silver      #C0C0C0   → decorative
-   Light mode keeps retro feel via cream off-white + neon accents.
+/* ─── Theme tokens ─────────────────────────────────────────
+   검정 바탕 + 회색 카드 + 파란 알약 버튼 하나. 효과 없이 여백과 글자 크기로 위계를 만든다.
+   기본 테마는 어두운 쪽이며, 밝은 테마도 같은 구조를 따른다.
 */
 :root {
-  /* Light retro: warm cream paper + neon accents (CRT off-screen vibe) */
-  --background: oklch(0.97 0.012 95);          /* cream off-white */
-  --foreground: oklch(0.18 0.04 290);          /* deep purple-black */
-  --card: oklch(0.99 0.008 95);
-  --card-foreground: oklch(0.18 0.04 290);
-  --popover: oklch(0.99 0.008 95);
-  --popover-foreground: oklch(0.18 0.04 290);
-  --primary: oklch(0.55 0.24 268);             /* neon blue #0080FF */
-  --primary-foreground: oklch(0.99 0.008 95);
-  --secondary: oklch(0.78 0.16 330);           /* soft pink */
-  --secondary-foreground: oklch(0.18 0.04 290);
-  --muted: oklch(0.92 0.015 95);
-  --muted-foreground: oklch(0.45 0.06 290);
-  --accent: oklch(0.6 0.22 305);               /* purple #5D34D0 */
-  --accent-foreground: oklch(0.99 0.008 95);
-  --destructive: oklch(0.62 0.27 0);           /* hot pink #FF006E */
-  --border: oklch(0.55 0.22 268 / 28%);        /* neon-blue tinted */
-  --input: oklch(0.55 0.22 268 / 22%);
-  --ring: oklch(0.55 0.24 268 / 65%);          /* neon blue glow */
-  --chart-1: oklch(0.55 0.24 268);             /* blue */
-  --chart-2: oklch(0.62 0.27 0);               /* pink */
-  --chart-3: oklch(0.78 0.18 195);             /* cyan */
-  --chart-4: oklch(0.6 0.22 305);              /* purple */
-  --chart-5: oklch(0.82 0.16 90);              /* gold */
-  --radius: 0.5rem;
-  --sidebar: oklch(0.95 0.015 95);
-  --sidebar-foreground: oklch(0.18 0.04 290);
-  --sidebar-primary: oklch(0.55 0.24 268);
-  --sidebar-primary-foreground: oklch(0.99 0.008 95);
-  --sidebar-accent: oklch(0.6 0.22 305 / 14%);
-  --sidebar-accent-foreground: oklch(0.55 0.24 268);
-  --sidebar-border: oklch(0.55 0.22 268 / 25%);
-  --sidebar-ring: oklch(0.55 0.24 268 / 65%);
-
-  /* Retro effect tokens */
-  --neon-blue: #0080ff;
-  --neon-pink: #ff006e;
-  --neon-cyan: #00ffff;
-  --neon-purple: #5d34d0;
-  --neon-magenta: #ff10f0;
-  --neon-gold: #ffd700;
-  --scanline-opacity: 0.18;
-  --font-mono-retro: ui-monospace, "JetBrains Mono", "Fira Code", Menlo,
-    Monaco, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.003 260);
+  --card: oklch(0.972 0.002 260);
+  --card-foreground: oklch(0.21 0.003 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.003 260);
+  --primary: oklch(0.56 0.2 256);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.945 0.002 260);
+  --secondary-foreground: oklch(0.21 0.003 260);
+  --muted: oklch(0.955 0.002 260);
+  --muted-foreground: oklch(0.52 0.008 260);
+  --accent: oklch(0.94 0.002 260);
+  --accent-foreground: oklch(0.21 0.003 260);
+  --destructive: oklch(0.58 0.22 27);
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 6%);
+  --ring: oklch(0.56 0.2 256 / 60%);
+  --chart-1: oklch(0.6 0.18 255);
+  --chart-2: oklch(0.68 0.12 190);
+  --chart-3: oklch(0.78 0.15 80);
+  --chart-4: oklch(0.64 0.2 15);
+  --chart-5: oklch(0.55 0.03 260);
+  --radius: 1rem;
+  --sidebar: oklch(0.972 0.002 260);
+  --sidebar-foreground: oklch(0.21 0.003 260);
+  --sidebar-primary: oklch(0.56 0.2 256);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.935 0.002 260);
+  --sidebar-accent-foreground: oklch(0.21 0.003 260);
+  --sidebar-border: oklch(0 0 0 / 8%);
+  --sidebar-ring: oklch(0.56 0.2 256 / 60%);
 }
 
 .dark {
-  /* Dark retro: deep black + saturated neon */
-  --background: oklch(0.13 0.04 285);          /* deep black #1A1A2E */
-  --foreground: oklch(0.96 0.04 200);          /* near-cyan white */
-  --card: oklch(0.17 0.05 285);                /* slightly raised */
-  --card-foreground: oklch(0.96 0.04 200);
-  --popover: oklch(0.16 0.05 285);
-  --popover-foreground: oklch(0.96 0.04 200);
-  --primary: oklch(0.7 0.26 268);              /* brighter neon blue */
-  --primary-foreground: oklch(0.13 0.04 285);
-  --secondary: oklch(0.25 0.1 320);            /* dim magenta */
-  --secondary-foreground: oklch(0.96 0.04 200);
-  --muted: oklch(0.22 0.05 285);
-  --muted-foreground: oklch(0.72 0.07 230);
-  --accent: oklch(0.62 0.26 305);              /* purple */
-  --accent-foreground: oklch(0.96 0.04 200);
-  --destructive: oklch(0.7 0.3 0);             /* hot pink */
-  --border: oklch(0.7 0.26 268 / 30%);
-  --input: oklch(0.7 0.26 268 / 22%);
-  --ring: oklch(0.85 0.2 195 / 75%);           /* cyan glow */
-  --chart-1: oklch(0.7 0.26 268);
-  --chart-2: oklch(0.72 0.28 0);
-  --chart-3: oklch(0.85 0.2 195);
-  --chart-4: oklch(0.62 0.26 305);
-  --chart-5: oklch(0.85 0.17 90);
-  --sidebar: oklch(0.15 0.05 285);
-  --sidebar-foreground: oklch(0.96 0.04 200);
-  --sidebar-primary: oklch(0.7 0.26 268);
-  --sidebar-primary-foreground: oklch(0.13 0.04 285);
-  --sidebar-accent: oklch(0.62 0.26 305 / 22%);
-  --sidebar-accent-foreground: oklch(0.85 0.2 195);
-  --sidebar-border: oklch(0.7 0.26 268 / 30%);
-  --sidebar-ring: oklch(0.85 0.2 195 / 75%);
-
-  --scanline-opacity: 0.28;
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.97 0.002 260);
+  --card: oklch(0.205 0.002 260);
+  --card-foreground: oklch(0.97 0.002 260);
+  --popover: oklch(0.225 0.002 260);
+  --popover-foreground: oklch(0.97 0.002 260);
+  --primary: oklch(0.56 0.2 256);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.27 0.003 260);
+  --secondary-foreground: oklch(0.97 0.002 260);
+  --muted: oklch(0.205 0.002 260);
+  --muted-foreground: oklch(0.65 0.008 260);
+  --accent: oklch(0.27 0.003 260);
+  --accent-foreground: oklch(0.97 0.002 260);
+  --destructive: oklch(0.68 0.2 25);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.68 0.17 250 / 70%);
+  --chart-1: oklch(0.68 0.17 255);
+  --chart-2: oklch(0.75 0.12 190);
+  --chart-3: oklch(0.82 0.14 80);
+  --chart-4: oklch(0.7 0.19 15);
+  --chart-5: oklch(0.7 0.03 260);
+  --sidebar: oklch(0 0 0);
+  --sidebar-foreground: oklch(0.97 0.002 260);
+  --sidebar-primary: oklch(0.68 0.17 250);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.205 0.002 260);
+  --sidebar-accent-foreground: oklch(0.97 0.002 260);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.68 0.17 250 / 70%);
 }
 
 @layer base {
@@ -150,121 +129,18 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-mono-retro);
-    font-feature-settings: "ss01", "ss02", "ss03";
-    letter-spacing: 0.005em;
   }
   html {
-    font-family: var(--font-mono-retro);
+    @apply font-sans;
   }
-  /* Subtle background grid — synthwave horizon */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(var(--neon-purple) 1px, transparent 1px),
-      linear-gradient(90deg, var(--neon-purple) 1px, transparent 1px);
-    background-size: 48px 48px;
-    opacity: 0.04;
-    mask-image: radial-gradient(ellipse at top, transparent 0%, black 70%);
-  }
-  body > * {
-    position: relative;
-    z-index: 1;
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
   }
 }
 
-/* ─── Retro effect utilities ────────────────────────────── */
 @layer utilities {
-  /* CRT scanlines overlay — use on hero/auth surfaces */
-  .crt-scanlines {
-    position: relative;
-    isolation: isolate;
-  }
-  .crt-scanlines::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0px,
-      transparent 2px,
-      rgba(0, 255, 255, var(--scanline-opacity)) 3px,
-      transparent 4px
-    );
-    mix-blend-mode: overlay;
-    z-index: 2;
-    border-radius: inherit;
-  }
-  .crt-scanlines::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      ellipse at center,
-      transparent 55%,
-      rgba(0, 0, 0, 0.35) 100%
-    );
-    z-index: 3;
-    border-radius: inherit;
-  }
-
-  /* Neon text — primary glow */
-  .neon-text {
-    color: var(--neon-cyan);
-    text-shadow:
-      0 0 4px var(--neon-cyan),
-      0 0 10px rgba(0, 255, 255, 0.65),
-      0 0 18px rgba(0, 128, 255, 0.45),
-      0 0 36px rgba(255, 16, 240, 0.25);
-    letter-spacing: 0.06em;
-  }
-  :root:not(.dark) .neon-text {
-    color: var(--neon-purple);
-    text-shadow:
-      0 0 3px rgba(93, 52, 208, 0.6),
-      0 0 9px rgba(255, 0, 110, 0.35);
-  }
-
-  /* Neon text — pink variant */
-  .neon-text-pink {
-    color: var(--neon-magenta);
-    text-shadow:
-      0 0 4px var(--neon-magenta),
-      0 0 12px rgba(255, 0, 110, 0.6),
-      0 0 28px rgba(255, 16, 240, 0.35);
-    letter-spacing: 0.06em;
-  }
-
-  /* Neon glow box-shadow for buttons/cards */
-  .neon-glow {
-    box-shadow:
-      0 0 0 1px rgba(0, 128, 255, 0.4),
-      0 0 12px rgba(0, 128, 255, 0.35),
-      0 0 24px rgba(0, 128, 255, 0.18);
-  }
-  .neon-glow-pink {
-    box-shadow:
-      0 0 0 1px rgba(255, 0, 110, 0.4),
-      0 0 12px rgba(255, 0, 110, 0.35),
-      0 0 24px rgba(255, 0, 110, 0.18);
-  }
-
-  /* Glitch hover — subtle skew + chromatic split (opacity/transform only) */
-  .glitch-hover {
-    position: relative;
-    display: inline-block;
-  }
-  .glitch-hover:hover {
-    animation: retro-glitch 380ms steps(2, end) 1;
-  }
-
-  /* Animated neon underline accent for nav active */
+  /* 사이드바 활성 메뉴의 왼쪽 막대. 클래스명은 기존 테스트가 단언하므로 유지한다. */
   .neon-accent-bar {
     position: relative;
   }
@@ -272,88 +148,10 @@
     content: "";
     position: absolute;
     left: 0;
-    top: 6px;
-    bottom: 6px;
+    top: 8px;
+    bottom: 8px;
     width: 2px;
     border-radius: 2px;
-    background: linear-gradient(
-      to bottom,
-      var(--neon-cyan),
-      var(--neon-blue),
-      var(--neon-magenta)
-    );
-    box-shadow: 0 0 8px rgba(0, 255, 255, 0.7);
-  }
-
-  /* Hero gradient backdrop for auth pages */
-  .retro-hero-bg {
-    background:
-      radial-gradient(
-        circle at 20% 20%,
-        rgba(255, 0, 110, 0.22),
-        transparent 55%
-      ),
-      radial-gradient(
-        circle at 80% 30%,
-        rgba(0, 128, 255, 0.25),
-        transparent 55%
-      ),
-      radial-gradient(
-        circle at 50% 90%,
-        rgba(93, 52, 208, 0.3),
-        transparent 60%
-      ),
-      var(--background);
-  }
-}
-
-/* ─── Keyframes ─────────────────────────────────────────── */
-@keyframes retro-glitch {
-  0% {
-    transform: translate(0, 0) skewX(0deg);
-    filter: none;
-  }
-  20% {
-    transform: translate(-1px, 1px) skewX(-2deg);
-    filter: drop-shadow(2px 0 0 rgba(255, 0, 110, 0.7))
-      drop-shadow(-2px 0 0 rgba(0, 255, 255, 0.7));
-  }
-  40% {
-    transform: translate(2px, -1px) skewX(1deg);
-    filter: drop-shadow(-2px 0 0 rgba(255, 0, 110, 0.7))
-      drop-shadow(2px 0 0 rgba(0, 255, 255, 0.7));
-  }
-  60% {
-    transform: translate(-1px, 0) skewX(0deg);
-    filter: none;
-  }
-  100% {
-    transform: translate(0, 0) skewX(0deg);
-    filter: none;
-  }
-}
-
-@keyframes neon-pulse {
-  0%,
-  100% {
-    text-shadow:
-      0 0 4px var(--neon-cyan),
-      0 0 10px rgba(0, 255, 255, 0.55),
-      0 0 18px rgba(0, 128, 255, 0.35);
-  }
-  50% {
-    text-shadow:
-      0 0 6px var(--neon-cyan),
-      0 0 16px rgba(0, 255, 255, 0.8),
-      0 0 28px rgba(0, 128, 255, 0.55);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glitch-hover:hover {
-    animation: none;
-  }
-  body::before {
-    display: none;
+    background: var(--sidebar-primary);
   }
 }

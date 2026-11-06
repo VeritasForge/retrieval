@@ -49,7 +49,7 @@ export function OrDivider() {
   return (
     <div className="flex items-center gap-3">
       <Separator className="flex-1" />
-      <span className="text-xs uppercase tracking-widest text-muted-foreground">또는</span>
+      <span className="text-xs text-muted-foreground">또는</span>
       <Separator className="flex-1" />
     </div>
   );

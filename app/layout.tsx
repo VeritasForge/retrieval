@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono } from "next/font/google";
+import { Inter, Noto_Sans_KR } from "next/font/google";
 import { ThemeProvider } from "@wrksz/themes/next";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const jetbrainsMono = JetBrains_Mono({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-mono-retro",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const notoSansKr = Noto_Sans_KR({
+  subsets: ["latin"],
+  variable: "--font-noto-kr",
   display: "swap",
 });
 
@@ -17,8 +23,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" suppressHydrationWarning className={jetbrainsMono.variable}>
-      <body className="font-mono antialiased">
+    <html lang="ko" suppressHydrationWarning className={`${inter.variable} ${notoSansKr.variable}`}>
+      <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <Providers>{children}</Providers>
         </ThemeProvider>

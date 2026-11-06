@@ -262,19 +262,19 @@ export default function SignupVerifyPage() {
   // ── SSR skeleton ─────────────────────────────────────────────────────────
   if (!mounted) {
     return (
-      <div className="retro-hero-bg flex min-h-[100dvh] items-center justify-center px-4 py-12">
+      <div className="flex min-h-[100dvh] items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm space-y-6">
           <div className="text-center">
-            <p className="text-xs tracking-[0.4em] text-muted-foreground uppercase">
+            <p className="text-xs text-muted-foreground">
               ▸ system : verify
             </p>
-            <h1 className="neon-text glitch-hover mt-3 text-3xl font-bold uppercase tracking-[0.18em]">
+            <h1 className="mt-3 text-5xl font-semibold tracking-tight">
               Retrieval
             </h1>
           </div>
-          <Card className="crt-scanlines neon-glow-pink w-full ring-secondary/40">
-            <CardHeader className="border-b border-secondary/30 pb-3">
-              <CardTitle className="neon-text-pink text-center text-base uppercase tracking-[0.3em]">
+          <Card className="w-full">
+            <CardHeader>
+              <CardTitle className="text-center text-base">
                 ▍ verify
               </CardTitle>
             </CardHeader>
@@ -298,25 +298,25 @@ export default function SignupVerifyPage() {
   }
 
   return (
-    <div className="retro-hero-bg flex min-h-[100dvh] items-center justify-center px-4 py-12">
+    <div className="flex min-h-[100dvh] items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         {/* 헤더 */}
         <div className="text-center">
-          <p className="text-xs tracking-[0.4em] text-muted-foreground uppercase">
+          <p className="text-xs text-muted-foreground">
             ▸ system : verify
           </p>
-          <h1 className="neon-text glitch-hover mt-3 text-3xl font-bold uppercase tracking-[0.18em]">
+          <h1 className="mt-3 text-5xl font-semibold tracking-tight">
             Retrieval
           </h1>
-          <p className="mt-2 text-xs tracking-widest text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             email :: authentication protocol
           </p>
         </div>
 
         {/* 카드 */}
-        <Card className="crt-scanlines neon-glow-pink w-full ring-secondary/40">
-          <CardHeader className="border-b border-secondary/30 pb-3">
-            <CardTitle className="neon-text-pink text-center text-base uppercase tracking-[0.3em]">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle className="text-center text-base">
               ▍ verify
             </CardTitle>
           </CardHeader>
@@ -324,7 +324,7 @@ export default function SignupVerifyPage() {
             <div className="space-y-5">
               {/* 안내 메시지 */}
               {email && (
-                <p className="text-center text-xs tracking-wider text-muted-foreground">
+                <p className="text-center text-xs text-muted-foreground">
                   <span className="text-primary font-medium">{maskEmail(email)}</span>
                   <span className="ml-1">로 코드 발송</span>
                 </p>
@@ -365,8 +365,8 @@ export default function SignupVerifyPage() {
                         "rounded border text-lg font-mono font-bold tracking-widest",
                         "transition-colors",
                         digits[i]
-                          ? "border-primary/60 bg-primary/10 text-primary neon-text"
-                          : "border-primary/20 bg-card/50 text-muted-foreground",
+                          ? "border-transparent bg-secondary text-foreground"
+                          : "border-transparent bg-input text-muted-foreground",
                         allDisabled || expired ? "opacity-50" : "",
                       ]
                         .filter(Boolean)
@@ -383,32 +383,32 @@ export default function SignupVerifyPage() {
 
               {/* 로딩 스피너 */}
               {loading && (
-                <p className="text-center text-xs uppercase tracking-wider text-muted-foreground animate-pulse">
+                <p className="text-center text-xs text-muted-foreground animate-pulse">
                   ▸▸ 확인 중…
                 </p>
               )}
 
               {/* loginRequired 완료 메시지 */}
               {loginRequired && (
-                <p className="text-center text-xs tracking-wider text-primary" role="status">
+                <p className="text-center text-xs text-primary" role="status">
                   이메일 인증이 완료되었습니다. 다시 로그인해주세요
                 </p>
               )}
 
               {/* 에러/만료/네트워크 에러 메시지 */}
               {!loginRequired && expired && !loading && (
-                <p className="neon-text-pink text-xs uppercase tracking-wider" role="alert">
+                <p className="text-destructive text-xs" role="alert">
                   ! 코드가 만료되었습니다. 새 코드를 요청하세요
                 </p>
               )}
               {!loginRequired && !expired && networkError && !loading && (
-                <p className="neon-text-pink text-xs uppercase tracking-wider" role="alert">
+                <p className="text-destructive text-xs" role="alert">
                   ! 네트워크 오류. 다시 시도해주세요
                 </p>
               )}
               {!loginRequired && !expired && !networkError && errorMsg && !loading && (
                 <div className="space-y-1">
-                  <p className="neon-text-pink text-xs uppercase tracking-wider" role="alert">
+                  <p className="text-destructive text-xs" role="alert">
                     ! {errorMsg}
                   </p>
                   {failCount === 1 && (
@@ -447,7 +447,7 @@ export default function SignupVerifyPage() {
                   {/* 시각 표시 — 매초 갱신, 스크린리더에서는 숨김 */}
                   <p
                     aria-hidden="true"
-                    className="text-center text-xs tracking-wider text-muted-foreground"
+                    className="text-center text-xs text-muted-foreground"
                   >
                     {showTimerText}
                   </p>
@@ -462,7 +462,7 @@ export default function SignupVerifyPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="w-full uppercase tracking-[0.15em] text-xs"
+                className="w-full text-xs"
                 onClick={handleResend}
                 disabled={resendCooldown > 0 || loading}
               >
@@ -475,7 +475,7 @@ export default function SignupVerifyPage() {
               <button
                 type="button"
                 onClick={handleEditEmail}
-                className="w-full text-center text-xs uppercase tracking-widest text-muted-foreground underline underline-offset-4 hover:text-primary"
+                className="w-full text-center text-xs text-muted-foreground underline underline-offset-4 hover:text-primary"
               >
                 이메일 수정하기
               </button>

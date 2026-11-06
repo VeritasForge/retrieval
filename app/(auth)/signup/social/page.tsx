@@ -42,41 +42,41 @@ export default function SocialSignupPage() {
   }
 
   return (
-    <div className="retro-hero-bg flex min-h-[100dvh] items-center justify-center px-4 py-12">
+    <div className="flex min-h-[100dvh] items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <p className="text-xs tracking-[0.4em] text-muted-foreground uppercase">
+          <p className="text-xs text-muted-foreground">
             ▸ system : identify
           </p>
-          <h1 className="neon-text glitch-hover mt-3 text-3xl font-bold uppercase tracking-[0.18em]">
+          <h1 className="mt-3 text-5xl font-semibold tracking-tight">
             Retrieval
           </h1>
         </div>
-        <Card className="crt-scanlines neon-glow w-full ring-primary/40">
-          <CardHeader className="border-b border-primary/20 pb-3">
-            <CardTitle className="text-center text-base uppercase tracking-[0.3em] text-primary">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle className="text-center text-lg font-semibold">
               ▍ name
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
-            <p className="mb-4 text-xs tracking-wider text-muted-foreground">
+            <p className="mb-4 text-xs text-muted-foreground">
               카카오 계정 확인이 끝났습니다. 서비스에서 사용할 이름을 입력하세요.
             </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name" className="text-xs uppercase tracking-widest">
+                <Label htmlFor="name" className="text-xs">
                   ›&nbsp;이름
                 </Label>
                 <Input id="name" name="name" required maxLength={50} />
               </div>
               {error && (
-                <p className="neon-text-pink text-xs uppercase tracking-wider">
+                <p className="text-xs">
                   ! {error}
                 </p>
               )}
               <Button
                 type="submit"
-                className="neon-glow w-full uppercase tracking-[0.2em]"
+                className="w-full"
                 disabled={loading}
               >
                 {loading ? "▸▸ saving…" : "▸ confirm"}

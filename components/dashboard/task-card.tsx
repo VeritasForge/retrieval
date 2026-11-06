@@ -48,7 +48,6 @@ export function TaskCard({
   taskId,
   categoryId,
   categoryName,
-  categoryColor,
   strategyId,
   strategyName,
   strategyType,
@@ -105,10 +104,7 @@ export function TaskCard({
   }
 
   return (
-    <Card
-      className={`border-l-4 ${mode === "completed" ? "opacity-60" : ""}`}
-      style={{ borderLeftColor: `#${categoryColor}` }}
-    >
+    <Card className={mode === "completed" ? "opacity-60" : ""}>
       <CardContent className="p-3">
         {/* 1줄: 메타 + 액션 */}
         <div className="flex items-center justify-between mb-1">

@@ -55,7 +55,7 @@ export default function TaskDetailPage() {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span>{task.title || "태스크 상세"}</span>
-            {task.graduated && <Badge className="bg-indigo-500">졸업</Badge>}
+            {task.graduated && <Badge className="bg-primary">졸업</Badge>}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
