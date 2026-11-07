@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { GuestSaveLink } from "@/components/guest/guest-save-link";
 import { GuestTopBar } from "@/components/guest/guest-top-bar";
 import { GuestModeProvider } from "@/components/guest/guest-mode-provider";
 
@@ -22,6 +23,12 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           </div>
         </main>
         <MobileNav />
+        {isGuest && (
+          // 모바일은 하단 내비(높이 약 4rem) 위로, 데스크톱은 우하단 구석에 띄운다.
+          <div className="fixed bottom-20 right-4 z-40 rounded-full border bg-background px-3 py-1.5 text-xs shadow-sm md:bottom-4">
+            <GuestSaveLink />
+          </div>
+        )}
       </div>
     </GuestModeProvider>
   );
