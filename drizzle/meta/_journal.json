@@ -22,6 +22,13 @@
       "when": 1793796522239,
       "tag": "0002_social_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794063739262,
+      "tag": "0003_guest_imports",
+      "breakpoints": true
     }
   ]
 }
