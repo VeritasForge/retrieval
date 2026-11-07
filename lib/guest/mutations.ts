@@ -6,7 +6,7 @@ import {
   createTaskSchema,
   updateCategorySchema,
 } from "@/lib/validators";
-import { GUEST_TASK_LIMIT } from "./limits";
+import { GUEST_CATEGORY_LIMIT, GUEST_TASK_LIMIT } from "./limits";
 import { readGuestData, writeGuestData } from "./store";
 import type { GuestData, GuestReview, GuestTask } from "./types";
 
@@ -166,6 +166,9 @@ export function createCategory(body: unknown): GuestResponse {
   if (!parsed.success) return fail(400, parsed.error.flatten());
 
   const data = readGuestData();
+  if (data.categories.length >= GUEST_CATEGORY_LIMIT) {
+    return fail(400, `게스트 체험에서는 카테고리를 최대 ${GUEST_CATEGORY_LIMIT}개까지 만들 수 있습니다`);
+  }
   const created = {
     id: crypto.randomUUID(),
     userId: "guest" as const,

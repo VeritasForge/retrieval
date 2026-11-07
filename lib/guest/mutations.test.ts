@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import { addDays, today } from "@/lib/utils";
-import { GUEST_TASK_LIMIT } from "./limits";
+import { GUEST_CATEGORY_LIMIT, GUEST_TASK_LIMIT } from "./limits";
 import { clearGuestData, readGuestData, writeGuestData } from "./store";
 import {
   completeReview,
@@ -240,6 +240,30 @@ describe("카테고리", () => {
 
   it("추가 검증 실패는 400", () => {
     expect(createCategory({ ...body, colorHex: "zz" }).status).toBe(400);
+  });
+
+  function fillCategories(count: number) {
+    const d = readGuestData();
+    const template = d.categories[0];
+    writeGuestData({
+      ...d,
+      categories: Array.from({ length: count }, (_, i) => ({ ...template, id: `c${i}`, name: `c${i}`, displayOrder: i })),
+    });
+  }
+
+  it("카테고리가 1000개이면 400을 돌려주고 메시지에 1000개를 포함한다", () => {
+    fillCategories(GUEST_CATEGORY_LIMIT);
+    const res = createCategory(body);
+    expect(res.status).toBe(400);
+    expect((res.body as { error: string }).error).toContain("1000개");
+    expect(readGuestData().categories).toHaveLength(GUEST_CATEGORY_LIMIT);
+  });
+
+  it("카테고리가 999개일 때 하나 더 만들 수 있다", () => {
+    fillCategories(GUEST_CATEGORY_LIMIT - 1);
+    const res = createCategory(body);
+    expect(res.status).toBe(201);
+    expect(readGuestData().categories).toHaveLength(GUEST_CATEGORY_LIMIT);
   });
 
   it("수정은 병합하고 404/400을 돌려준다", () => {

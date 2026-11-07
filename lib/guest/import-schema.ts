@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IMPORT_MAX_REVIEWS, IMPORT_MAX_TASKS } from "./limits";
+import { GUEST_CATEGORY_LIMIT, IMPORT_MAX_REVIEWS, IMPORT_MAX_TASKS } from "./limits";
 
 /**
  * 게스트 기록 가져오기 요청 본문. 필드는 lib/guest/types.ts와 같다.
@@ -53,8 +53,9 @@ const reviewSchema = z.object({
 export const guestImportSchema = z
   .object({
     guestId: z.uuid(),
-    // 게스트는 카테고리를 직접 만들 수 있지만 전략은 기본 3개만 쓴다. 두 목록 모두 과제 상한과 같은 값으로 묶는다.
-    categories: z.array(categorySchema).max(IMPORT_MAX_TASKS),
+    // 카테고리는 게스트 쪽 생성 상한(createCategory)과 같은 값으로 묶어, 정상적으로 만든 기록이 거절되지 않게 한다.
+    categories: z.array(categorySchema).max(GUEST_CATEGORY_LIMIT),
+    // 게스트는 전략을 만들 수 없고 기본 전략만 쓰므로 넉넉한 값(과제 상한)으로 묶는다.
     strategies: z.array(strategySchema).max(IMPORT_MAX_TASKS),
     tasks: z.array(taskSchema).max(IMPORT_MAX_TASKS),
     reviews: z.array(reviewSchema).max(IMPORT_MAX_REVIEWS),

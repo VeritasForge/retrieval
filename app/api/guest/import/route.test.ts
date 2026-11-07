@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { makeTestDb, type TestDb } from "@/test/db";
 import { users, categories, strategies, tasks, reviewSchedules, guestImports } from "@/db/schema";
-import { IMPORT_MAX_TASKS } from "@/lib/guest/limits";
+import { GUEST_CATEGORY_LIMIT, IMPORT_MAX_TASKS } from "@/lib/guest/limits";
 
 // ── mock 선언 (hoisting) ──────────────────────────────────────────────
 const auth = await vi.hoisted(async () => {
@@ -142,6 +142,34 @@ describe("POST /api/guest/import", () => {
     const res = await POST(postReq(guestBody(IMPORT_MAX_TASKS)));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "imported", taskCount: IMPORT_MAX_TASKS });
+  });
+
+  /** guestBody에 이름이 서로 다른 카테고리를 덧붙여 카테고리가 모두 count개가 되게 한다. */
+  function withCategories(count: number) {
+    const body = guestBody();
+    const base = body.categories[0];
+    const extra = Array.from({ length: count - 1 }, (_, i) => ({
+      ...base,
+      id: crypto.randomUUID(),
+      name: `카테고리${i}`,
+      displayOrder: i + 1,
+    }));
+    return { ...body, categories: [base, ...extra] };
+  }
+
+  it("카테고리 1000개는 가져오고 1001개는 400으로 거절한다", async () => {
+    const userId = await seedUser("a@test.com");
+    auth.setUserId(userId);
+
+    const over = await POST(postReq(withCategories(GUEST_CATEGORY_LIMIT + 1)));
+    expect(over.status).toBe(400);
+    expect(await db().select().from(categories)).toHaveLength(0);
+
+    const ok = await POST(postReq(withCategories(GUEST_CATEGORY_LIMIT)));
+    expect(ok.status).toBe(200);
+    expect(await db().select().from(categories).where(eq(categories.userId, userId))).toHaveLength(
+      GUEST_CATEGORY_LIMIT,
+    );
   });
 
   it.each([
