@@ -62,11 +62,22 @@ describe("proxy (auth middleware)", () => {
     expect(result).toBeUndefined();
   });
 
-  // [Error] 비로그인 + 보호 페이지 → /login 리다이렉트
-  it("[Error] 비로그인 + 보호 페이지 → /login 리다이렉트", () => {
-    const result = run(makeReq("/settings", false));
-    expect(result).toBeInstanceOf(Response);
-    expect(result?.headers.get("location")).toBe("http://localhost/login");
+  // [Happy] 비로그인 + 메인 경로 → 게스트 체험을 위해 통과
+  it("비로그인 사용자가 메인 경로(/, /statistics 등)에 접근하면 통과한다", () => {
+    for (const path of ["/", "/statistics", "/settings"]) {
+      expect(run(makeReq(path, false))).toBeUndefined();
+    }
+  });
+
+  // [Happy] 로그인 + /join → / 리다이렉트 (이미 계정이 있다)
+  it("로그인한 사용자가 /join에 접근하면 /로 이동한다", () => {
+    const result = run(makeReq("/join", true));
+    expect(result?.headers.get("location")).toBe("http://localhost/");
+  });
+
+  // [Happy] 비로그인 + /join → 통과
+  it("비로그인 사용자는 /join에 접근할 수 있다", () => {
+    expect(run(makeReq("/join", false))).toBeUndefined();
   });
 
   // 세션 상태 x 경로 9칸 (대기 상태를 가장 먼저 검사한다)
@@ -84,11 +95,10 @@ describe("proxy (auth middleware)", () => {
       }
     });
 
-    // [Error] 세션 없음 + 보호 페이지 → /login
-    it("[Error] 세션 없음 + / · /settings → /login 리다이렉트", () => {
+    // [Boundary] 세션 없음 + 메인 경로 → 게스트로 통과
+    it("[Boundary] 세션 없음 + / · /settings → 통과 (게스트)", () => {
       for (const path of ["/", "/settings"]) {
-        const result = run(makeSessionReq(path, "none"));
-        expect(result?.headers.get("location")).toBe("http://localhost/login");
+        expect(run(makeSessionReq(path, "none"))).toBeUndefined();
       }
     });
 
