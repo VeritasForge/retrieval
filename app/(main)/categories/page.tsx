@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { fetcher } from "@/lib/fetcher";
 import { CATEGORIES_KEY } from "@/lib/dashboard-mutations";
 import { Plus, GripVertical, Pencil, Trash2 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 type Category = {
   id: string;
@@ -48,13 +49,13 @@ export default function CategoriesPage() {
 
   async function handleSave() {
     if (editModal.category) {
-      await fetch(`/api/categories/${editModal.category.id}`, {
+      await apiFetch(`/api/categories/${editModal.category.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
     } else {
-      await fetch("/api/categories", {
+      await apiFetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -65,7 +66,7 @@ export default function CategoriesPage() {
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/categories/${id}`, { method: "DELETE" });
+    await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
     mutateCategories();
   }
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { Link as LinkIcon } from "lucide-react";
 import { ICON_REGISTRY, type IconKey } from "@/lib/domain-icon";
+import { apiFetch } from "@/lib/api-client";
 
 type Metadata = {
   title: string | null;
@@ -21,7 +22,7 @@ function getHost(url: string): string {
 }
 
 const fetcher = async (url: string): Promise<Metadata> => {
-  const res = await fetch(url);
+  const res = await apiFetch(url);
   if (!res.ok) throw new Error("fetch failed");
   return res.json();
 };

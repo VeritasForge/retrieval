@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { TaskCard } from "@/components/dashboard/task-card";
 import { formatDate } from "@/lib/utils";
+import { apiFetch } from "@/lib/api-client";
 
 type HistoryItem = {
   review: {
@@ -37,7 +38,7 @@ function HistoryContent() {
     async (p: number) => {
       const params = new URLSearchParams({ page: String(p) });
       if (dateFilter) params.set("date", dateFilter);
-      const res = await fetch(`/api/history?${params.toString()}`);
+      const res = await apiFetch(`/api/history?${params.toString()}`);
       const data = await res.json();
       if (data.length < 20) setHasMore(false);
       setItems((prev) => (p === 1 ? data : [...prev, ...data]));

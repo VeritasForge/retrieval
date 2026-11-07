@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { apiFetch } from "@/lib/api-client";
 
 type Task = {
   id: string;
@@ -29,14 +30,14 @@ export default function TaskDetailPage() {
   const [task, setTask] = useState<Task | null>(null);
 
   useEffect(() => {
-    fetch(`/api/tasks/${params.id}`)
+    apiFetch(`/api/tasks/${params.id}`)
       .then((res) => res.json())
       .then(setTask);
   }, [params.id]);
 
   async function handleDelete() {
     if (!confirm("이 태스크를 삭제하시겠습니까?")) return;
-    await fetch(`/api/tasks/${params.id}`, { method: "DELETE" });
+    await apiFetch(`/api/tasks/${params.id}`, { method: "DELETE" });
     router.push("/");
   }
 

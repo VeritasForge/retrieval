@@ -20,6 +20,7 @@ import {
   revalidateReviewsAndStats,
 } from "@/lib/dashboard-mutations";
 import { Plus } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 type DashboardData = {
   today: any[];
@@ -53,7 +54,7 @@ export default function DashboardPage() {
   // ce-code-review P1 #3 (over-invalidation) 해결.
 
   async function handleComplete(reviewId: string, rating?: number) {
-    await fetch(`/api/reviews/${reviewId}/complete`, {
+    await apiFetch(`/api/reviews/${reviewId}/complete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rating }),
@@ -67,7 +68,7 @@ export default function DashboardPage() {
     studyDate: string;
     title: string;
   }) {
-    await fetch("/api/tasks", {
+    await apiFetch("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(taskData),
@@ -81,7 +82,7 @@ export default function DashboardPage() {
     studyDate: string;
     title: string;
   }) {
-    await fetch(`/api/tasks/${taskId}`, {
+    await apiFetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -90,14 +91,14 @@ export default function DashboardPage() {
   }
 
   async function handleDeleteTask(taskId: string) {
-    await fetch(`/api/tasks/${taskId}`, {
+    await apiFetch(`/api/tasks/${taskId}`, {
       method: "DELETE",
     });
     revalidateReviewsAndStats();
   }
 
   async function handleOverdueContinue(reviewId: string) {
-    await fetch(`/api/reviews/${reviewId}/complete`, {
+    await apiFetch(`/api/reviews/${reviewId}/complete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
@@ -106,7 +107,7 @@ export default function DashboardPage() {
   }
 
   async function handleOverdueReset(reviewId: string) {
-    await fetch(`/api/reviews/${reviewId}/reset`, {
+    await apiFetch(`/api/reviews/${reviewId}/reset`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });

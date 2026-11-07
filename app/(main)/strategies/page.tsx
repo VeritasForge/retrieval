@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
 import { STRATEGIES_KEY } from "@/lib/dashboard-mutations";
 import { Plus, Pencil, Trash2 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 type Strategy = {
   id: string;
@@ -58,13 +59,13 @@ export default function StrategiesPage() {
     const body = { name: form.name, intervals };
 
     if (editModal.strategy) {
-      await fetch(`/api/strategies/${editModal.strategy.id}`, {
+      await apiFetch(`/api/strategies/${editModal.strategy.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
     } else {
-      await fetch("/api/strategies", {
+      await apiFetch("/api/strategies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -75,7 +76,7 @@ export default function StrategiesPage() {
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/strategies/${id}`, { method: "DELETE" });
+    await apiFetch(`/api/strategies/${id}`, { method: "DELETE" });
     mutateStrategies();
   }
 
