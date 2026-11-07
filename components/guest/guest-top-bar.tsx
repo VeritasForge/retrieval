@@ -3,16 +3,15 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { isGuestStorageAvailable } from "@/lib/guest/store";
+import { isGuestStorageAvailable, subscribeGuestStore } from "@/lib/guest/store";
 
-const subscribe = () => () => {};
 const getStorageUnavailable = () => !isGuestStorageAvailable();
 // 서버 렌더와 첫 hydration 렌더는 저장소를 읽지 않으므로 항상 문구를 숨긴다.
 const getServerStorageUnavailable = () => false;
 
 export function GuestTopBar() {
   const storageUnavailable = useSyncExternalStore(
-    subscribe,
+    subscribeGuestStore,
     getStorageUnavailable,
     getServerStorageUnavailable,
   );

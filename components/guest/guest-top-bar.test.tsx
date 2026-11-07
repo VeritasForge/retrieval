@@ -4,7 +4,10 @@ import { renderToString } from "react-dom/server";
 import { render, screen } from "@/test/render";
 
 const { availableSpy } = vi.hoisted(() => ({ availableSpy: vi.fn() }));
-vi.mock("@/lib/guest/store", () => ({ isGuestStorageAvailable: availableSpy }));
+vi.mock("@/lib/guest/store", () => ({
+  isGuestStorageAvailable: availableSpy,
+  subscribeGuestStore: () => () => {},
+}));
 
 import { GuestTopBar } from "./guest-top-bar";
 

@@ -4,14 +4,13 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { peekGuestData } from "@/lib/guest/store";
+import { peekGuestData, subscribeGuestStore } from "@/lib/guest/store";
 
-const subscribe = () => () => {};
 const getCount = () => peekGuestData()?.tasks.length ?? 0;
 const getServerCount = () => 0;
 
 export default function JoinPage() {
-  const count = useSyncExternalStore(subscribe, getCount, getServerCount);
+  const count = useSyncExternalStore(subscribeGuestStore, getCount, getServerCount);
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center px-4 py-12">

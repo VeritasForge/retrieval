@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@/test/render";
+import { act, render, screen } from "@/test/render";
 
-const { peekSpy } = vi.hoisted(() => ({ peekSpy: vi.fn() }));
-vi.mock("@/lib/guest/store", () => ({ peekGuestData: peekSpy }));
+const { peekSpy, listeners } = vi.hoisted(() => ({
+  peekSpy: vi.fn(),
+  listeners: new Set<() => void>(),
+}));
+vi.mock("@/lib/guest/store", () => ({
+  peekGuestData: peekSpy,
+  subscribeGuestStore: (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+}));
 
 vi.mock("next/link", () => ({
   __esModule: true,
@@ -16,7 +25,21 @@ import { renderToString } from "react-dom/server";
 import JoinPage from "./page";
 
 describe("JoinPage", () => {
-  beforeEach(() => peekSpy.mockReset());
+  beforeEach(() => {
+    peekSpy.mockReset();
+    listeners.clear();
+  });
+
+  it("저장소가 바뀌었다고 알리면 개수를 다시 읽는다", () => {
+    peekSpy.mockReturnValue({ tasks: [{}] });
+    render(<JoinPage />);
+    expect(screen.getByText(/지금까지 복습한 1개/)).toBeTruthy();
+    expect(listeners.size).toBe(1);
+
+    peekSpy.mockReturnValue({ tasks: [{}, {}] });
+    act(() => listeners.forEach((l) => l()));
+    expect(screen.getByText(/지금까지 복습한 2개/)).toBeTruthy();
+  });
 
   it("게스트 기록이 있으면 안내 문구에 개수를 넣어 보여 준다", () => {
     peekSpy.mockReturnValue({ tasks: [{}, {}, {}] });

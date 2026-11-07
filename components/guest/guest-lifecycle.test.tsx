@@ -1,22 +1,29 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToString } from "react-dom/server";
-import { render, screen, fireEvent, waitFor } from "@/test/render";
+import { act, render, screen, fireEvent, waitFor } from "@/test/render";
 
-const { purgeSpy, peekSpy, daysLeftSpy, dismissSpy, toastSpy, mutateSpy } = vi.hoisted(() => ({
-  purgeSpy: vi.fn(),
-  peekSpy: vi.fn(),
-  daysLeftSpy: vi.fn(),
-  dismissSpy: vi.fn(),
-  toastSpy: vi.fn(),
-  mutateSpy: vi.fn(),
-}));
+const { purgeSpy, peekSpy, daysLeftSpy, dismissSpy, toastSpy, mutateSpy, listeners } = vi.hoisted(
+  () => ({
+    purgeSpy: vi.fn(),
+    peekSpy: vi.fn(),
+    daysLeftSpy: vi.fn(),
+    dismissSpy: vi.fn(),
+    toastSpy: vi.fn(),
+    mutateSpy: vi.fn(),
+    listeners: new Set<() => void>(),
+  }),
+);
 vi.mock("@/lib/guest/store", () => ({
   purgeIfExpired: purgeSpy,
   peekGuestData: peekSpy,
   guestDaysLeft: daysLeftSpy,
   markDismissed: dismissSpy,
   hasGuestRecords: (d: { tasks: unknown[] }) => d.tasks.length > 0,
+  subscribeGuestStore: (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
 }));
 vi.mock("sonner", () => ({ toast: toastSpy }));
 vi.mock("swr", () => ({ __esModule: true, default: vi.fn(), mutate: mutateSpy }));
@@ -36,6 +43,17 @@ describe("GuestLifecycle", () => {
     dismissSpy.mockReset();
     toastSpy.mockReset();
     mutateSpy.mockReset();
+    listeners.clear();
+  });
+
+  it("저장소가 바뀌었다고 알리면 다시 판단해 모달을 연다", async () => {
+    daysLeftSpy.mockReturnValue(2);
+    render(<GuestLifecycle />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    daysLeftSpy.mockReturnValue(1);
+    act(() => listeners.forEach((l) => l()));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("만료되었으면 저장소를 비우고 한 줄로 알리고 SWR을 다시 불러온다", () => {

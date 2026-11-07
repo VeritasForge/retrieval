@@ -13,6 +13,21 @@ let storageAvailable = true;
 // 저장된 것이 없을 때 readGuestData가 돌려준 초기값. 쓰기 전까지 guestId를 안정적으로 유지한다.
 let pendingInitial: GuestData | null = null;
 
+// useSyncExternalStore 구독자. 저장값이나 저장소 가용성이 바뀌면 화면이 스냅샷을 다시 읽게 알린다.
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+/** 저장값·저장소 가용성 변화를 구독한다. 반환값은 구독 해제 함수. */
+export function subscribeGuestStore(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function createInitialGuestData(): GuestData {
   const now = new Date().toISOString();
   return {
@@ -105,6 +120,7 @@ export function writeGuestData(next: GuestData): void {
     memory = next;
     storageAvailable = false;
   }
+  notify();
 }
 
 export function isGuestStorageAvailable(): boolean {
@@ -120,6 +136,7 @@ export function clearGuestData(): void {
   } catch {
     // 접근 불가 환경에서는 지울 저장분도 없다.
   }
+  notify();
 }
 
 /** 남은 보관 일수(올림). 아직 기록이 없으면 null. */

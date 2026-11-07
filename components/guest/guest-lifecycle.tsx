@@ -19,9 +19,9 @@ import {
   markDismissed,
   peekGuestData,
   purgeIfExpired,
+  subscribeGuestStore,
 } from "@/lib/guest/store";
 
-const subscribe = () => () => {};
 /** 만료 하루 전(남은 기간 1일)이고 기록이 있으며 아직 닫지 않았다면 남은 항목 수, 아니면 0. */
 const getExpiringTaskCount = () => {
   const data = peekGuestData();
@@ -34,11 +34,15 @@ const getServerExpiringTaskCount = () => 0;
 // 앱을 열 때 만료 여부를 한 번 검사하고, 만료 하루 전이면 모달을 보여 준다.
 export function GuestLifecycle() {
   const expiringTaskCount = useSyncExternalStore(
-    subscribe,
+    subscribeGuestStore,
     getExpiringTaskCount,
     getServerExpiringTaskCount,
   );
   const [closed, setClosed] = useState(false);
+  const open = expiringTaskCount > 0 && !closed;
+  // 닫으면 dismissed 저장으로 스냅샷이 0이 되지만, 닫힘 애니메이션 동안에는 열려 있던 때의 개수를 계속 보여 준다.
+  const [shownTaskCount, setShownTaskCount] = useState(0);
+  if (open && shownTaskCount !== expiringTaskCount) setShownTaskCount(expiringTaskCount);
 
   useEffect(() => {
     if (purgeIfExpired() === "expired") {
@@ -55,12 +59,12 @@ export function GuestLifecycle() {
   }
 
   return (
-    <Dialog open={expiringTaskCount > 0 && !closed} onOpenChange={close}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>내일이면 체험 기간이 끝나요</DialogTitle>
           <DialogDescription>
-            기록 {expiringTaskCount}개가 곧 삭제돼요. 가입하면 기록을 계정으로 옮겨 계속 쓸 수 있어요.
+            기록 {shownTaskCount}개가 곧 삭제돼요. 가입하면 기록을 계정으로 옮겨 계속 쓸 수 있어요.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

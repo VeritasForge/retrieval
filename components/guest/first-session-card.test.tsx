@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToString } from "react-dom/server";
-import { render, screen, fireEvent } from "@/test/render";
+import { act, render, screen, fireEvent } from "@/test/render";
 
-const { peekSpy, dismissSpy, isGuestSpy } = vi.hoisted(() => ({
+const { peekSpy, dismissSpy, isGuestSpy, listeners } = vi.hoisted(() => ({
   peekSpy: vi.fn(),
   dismissSpy: vi.fn(),
   isGuestSpy: vi.fn(),
+  listeners: new Set<() => void>(),
 }));
-vi.mock("@/lib/guest/store", () => ({ peekGuestData: peekSpy, markDismissed: dismissSpy }));
+vi.mock("@/lib/guest/store", () => ({
+  peekGuestData: peekSpy,
+  markDismissed: dismissSpy,
+  subscribeGuestStore: (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+}));
 vi.mock("./guest-mode-provider", () => ({ useIsGuest: isGuestSpy }));
 
 import { FirstSessionCard } from "./first-session-card";
@@ -20,6 +28,17 @@ describe("FirstSessionCard", () => {
     peekSpy.mockReset().mockReturnValue(stored(false));
     dismissSpy.mockReset();
     isGuestSpy.mockReset().mockReturnValue(true);
+    listeners.clear();
+  });
+
+  it("저장소가 바뀌었다고 알리면 다시 읽는다(다른 화면에서 닫은 경우 사라진다)", () => {
+    render(<FirstSessionCard completedTodayCount={2} />);
+    expect(screen.getByText(/오늘 복습한 2개/)).toBeTruthy();
+    expect(listeners.size).toBe(1);
+
+    peekSpy.mockReturnValue(stored(true));
+    act(() => listeners.forEach((l) => l()));
+    expect(screen.queryByText(/오늘 복습한 2개/)).toBeNull();
   });
 
   it("게스트이고 닫지 않았으면 문구에 개수를 넣어 보여 준다", () => {

@@ -12,6 +12,7 @@ import {
   purgeIfExpired,
   hasGuestRecords,
   markDismissed,
+  subscribeGuestStore,
 } from "./store";
 import type { GuestData, GuestTask } from "./types";
 
@@ -199,5 +200,50 @@ describe("hasGuestRecords / markDismissed", () => {
     expect(readGuestData().dismissed).toEqual({ firstSessionCard: true, expiryModal: false });
     markDismissed("expiryModal");
     expect(readGuestData().dismissed).toEqual({ firstSessionCard: true, expiryModal: true });
+  });
+});
+
+describe("subscribeGuestStore", () => {
+  it("writeGuestData, clearGuestData, markDismissed가 바꿀 때마다 구독자에게 알린다", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeGuestStore(listener);
+
+    writeGuestData(withFirstUsed(T0));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    markDismissed("firstSessionCard");
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    clearGuestData();
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+  });
+
+  it("쓰기가 실패해 저장소 가용성이 바뀌면 알리고, 그 시점에 isGuestStorageAvailable은 이미 false다", () => {
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeGuestStore(() => seen.push(isGuestStorageAvailable()));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    writeGuestData(withFirstUsed(T0));
+
+    expect(seen).toEqual([false]);
+    unsubscribe();
+  });
+
+  it("구독을 해제하면 더 이상 알리지 않는다", () => {
+    const listener = vi.fn();
+    const other = vi.fn();
+    const unsubscribe = subscribeGuestStore(listener);
+    const unsubscribeOther = subscribeGuestStore(other);
+
+    unsubscribe();
+    writeGuestData(withFirstUsed(T0));
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(other).toHaveBeenCalledTimes(1);
+    unsubscribeOther();
   });
 });

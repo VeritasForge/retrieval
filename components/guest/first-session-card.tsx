@@ -4,17 +4,16 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { XIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { markDismissed, peekGuestData } from "@/lib/guest/store";
+import { markDismissed, peekGuestData, subscribeGuestStore } from "@/lib/guest/store";
 import { useIsGuest } from "./guest-mode-provider";
 
-const subscribe = () => () => {};
 const getDismissed = () => peekGuestData()?.dismissed.firstSessionCard ?? false;
 // 서버 렌더와 첫 hydration 렌더는 저장소를 읽지 않으므로 항상 숨긴다.
 const getServerDismissed = () => true;
 
 export function FirstSessionCard({ completedTodayCount }: { completedTodayCount: number }) {
   const isGuest = useIsGuest();
-  const dismissed = useSyncExternalStore(subscribe, getDismissed, getServerDismissed);
+  const dismissed = useSyncExternalStore(subscribeGuestStore, getDismissed, getServerDismissed);
   const [closed, setClosed] = useState(false);
 
   if (!isGuest || dismissed || closed) return null;
