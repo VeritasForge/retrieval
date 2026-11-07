@@ -1,6 +1,5 @@
 import { auth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ThemeSelector } from "./theme-selector";
@@ -25,12 +24,14 @@ export default async function SettingsPage() {
               지금은 로그인 없이 체험하는 중이라 기록이 이 기기에만 임시로 남아요. 로그인하거나 가입하면 기록을 계정에 저장할 수 있어요.
             </p>
             <div className="flex gap-2">
-              <Link href="/login" className={buttonVariants()}>
+              {/* Link 대신 일반 <a>로 전체 페이지 이동한다. 클라이언트 라우터 캐시의 게스트 레이아웃,
+                  api-client의 guestMode, SWR 캐시를 한 번에 비워 로그인 뒤 게스트 모드가 남지 않게 한다. */}
+              <a href="/login" className={buttonVariants()}>
                 로그인
-              </Link>
-              <Link href="/signup" className={buttonVariants({ variant: "outline" })}>
+              </a>
+              <a href="/signup" className={buttonVariants({ variant: "outline" })}>
                 가입
-              </Link>
+              </a>
             </div>
           </CardContent>
         </Card>

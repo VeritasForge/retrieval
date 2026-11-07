@@ -1,8 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { peekGuestData, subscribeGuestStore } from "@/lib/guest/store";
 
@@ -27,12 +26,14 @@ export default function JoinPage() {
               </p>
             )}
             <div className="flex flex-col gap-2">
-              <Button render={<Link href="/login" />} nativeButton={false}>
+              {/* Link 대신 일반 <a>로 전체 페이지 이동한다. 클라이언트 라우터 캐시의 게스트 레이아웃,
+                  api-client의 guestMode, SWR 캐시를 한 번에 비워 로그인 뒤 게스트 모드가 남지 않게 한다. */}
+              <a href="/login" className={buttonVariants()}>
                 로그인
-              </Button>
-              <Button variant="outline" render={<Link href="/signup" />} nativeButton={false}>
+              </a>
+              <a href="/signup" className={buttonVariants({ variant: "outline" })}>
                 가입
-              </Button>
+              </a>
             </div>
           </CardContent>
         </Card>

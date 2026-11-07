@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { isGuestStorageAvailable, subscribeGuestStore } from "@/lib/guest/store";
 
@@ -23,12 +22,14 @@ export function GuestTopBar() {
           이 기기에 저장되지 않아요
         </p>
       )}
-      <Link href="/login" className={buttonVariants({ size: "sm", variant: "outline" })}>
+      {/* 로그인·가입은 Link 대신 일반 <a>로 전체 페이지 이동한다. 클라이언트 라우터 캐시의 게스트 레이아웃,
+          api-client의 guestMode, SWR 캐시를 한 번에 비워 로그인 뒤 게스트 모드가 남지 않게 한다. */}
+      <a href="/login" className={buttonVariants({ size: "sm", variant: "outline" })}>
         로그인
-      </Link>
-      <Link href="/signup" className={buttonVariants({ size: "sm" })}>
+      </a>
+      <a href="/signup" className={buttonVariants({ size: "sm" })}>
         가입
-      </Link>
+      </a>
     </div>
   );
 }
