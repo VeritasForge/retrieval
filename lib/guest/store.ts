@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORIES, DEFAULT_STRATEGIES } from "@/lib/default-data";
+import { addDays, kstDateOf } from "@/lib/utils";
 import { GUEST_RETENTION_DAYS } from "./limits";
 import type { GuestData } from "./types";
 
@@ -144,6 +145,25 @@ export function guestDaysLeft(data: GuestData, now: number = Date.now()): number
   if (data.firstUsedAt === null) return null;
   const remaining = Date.parse(data.firstUsedAt) + RETENTION_MS - now;
   return Math.max(0, Math.ceil(remaining / DAY_MS));
+}
+
+export type GuestExpiryDay = "today" | "tomorrow";
+
+/**
+ * 만료 안내를 띄울 날인지 KST 달력일로 판단한다. 만료 시각(firstUsedAt + 7일)의 KST 날짜가
+ * 오늘이면 "today", 내일이면 "tomorrow", 그 밖이거나 이미 만료됐거나 기록 전이면 null.
+ * 24시간 단위로 세면 매일 같은 시각(만료 시각 직전)에 오는 사용자는 안내 없이 삭제를 맞게 되므로 날짜로 센다.
+ * 보관 기간 판정 자체(purgeIfExpired)는 밀리초 기준 그대로다.
+ */
+export function guestExpiryDay(data: GuestData, now: number = Date.now()): GuestExpiryDay | null {
+  if (data.firstUsedAt === null) return null;
+  const expiresAt = Date.parse(data.firstUsedAt) + RETENTION_MS;
+  if (now >= expiresAt) return null;
+  const expiryDate = kstDateOf(new Date(expiresAt));
+  const todayStr = kstDateOf(new Date(now));
+  if (expiryDate === todayStr) return "today";
+  if (expiryDate === addDays(todayStr, 1)) return "tomorrow";
+  return null;
 }
 
 export function purgeIfExpired(now: number = Date.now()): "expired" | "active" {

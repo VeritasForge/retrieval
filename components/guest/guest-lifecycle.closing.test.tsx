@@ -12,7 +12,7 @@ const { peekSpy, dismissSpy, listeners } = vi.hoisted(() => ({
 vi.mock("@/lib/guest/store", () => ({
   purgeIfExpired: () => "active",
   peekGuestData: peekSpy,
-  guestDaysLeft: () => 1,
+  guestExpiryDay: () => "tomorrow",
   markDismissed: dismissSpy,
   hasGuestRecords: (d: { tasks: unknown[] }) => d.tasks.length > 0,
   subscribeGuestStore: (listener: () => void) => {
@@ -44,7 +44,7 @@ const data = (tasks: number, expiryModal = false) => ({
 });
 
 describe("GuestLifecycle 닫히는 동안", () => {
-  it("닫은 뒤(닫힘 애니메이션 중)에도 열릴 때의 개수를 그대로 보여 준다", () => {
+  it("닫은 뒤(닫힘 애니메이션 중)에도 열릴 때의 날짜와 개수를 그대로 보여 준다", () => {
     peekSpy.mockReturnValue(data(4));
     // 실제 store처럼: 닫으면 dismissed가 저장되고 구독자에게 알린다.
     dismissSpy.mockImplementation(() => {
@@ -56,11 +56,12 @@ describe("GuestLifecycle 닫히는 동안", () => {
     expect(screen.getByText(/기록 4개/)).toBeTruthy();
 
     act(() => {
-      fireEvent.click(screen.getAllByRole("button")[0]);
+      fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     });
 
     expect(container.querySelector("[data-open]")?.getAttribute("data-open")).toBe("false");
     expect(screen.getByText(/기록 4개/)).toBeTruthy();
     expect(screen.queryByText(/기록 0개/)).toBeNull();
+    expect(screen.getByText("내일이면 체험 기간이 끝나요")).toBeTruthy();
   });
 });

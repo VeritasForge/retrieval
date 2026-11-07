@@ -13,6 +13,7 @@ import {
   hasGuestRecords,
   markDismissed,
   subscribeGuestStore,
+  guestExpiryDay,
 } from "./store";
 import type { GuestData, GuestTask } from "./types";
 
@@ -245,5 +246,50 @@ describe("subscribeGuestStore", () => {
     expect(listener).not.toHaveBeenCalled();
     expect(other).toHaveBeenCalledTimes(1);
     unsubscribeOther();
+  });
+});
+
+describe("guestExpiryDay (만료 안내를 KST 달력일로 판단)", () => {
+  // KST 시각을 UTC epoch ms로: KST = UTC+9
+  const kst = (y: number, m: number, d: number, h: number, min: number) =>
+    Date.UTC(y, m - 1, d, h - 9, min);
+  // 첫 기록 D0 = 2026-11-01 10:00 KST(= 01:00Z) → 만료 2026-11-08 10:00 KST
+  const data = withFirstUsed(kst(2026, 11, 1, 10, 0));
+
+  it("D0 10:00 KST는 UTC로 2026-11-01T01:00:00Z다(경계 계산 확인)", () => {
+    expect(new Date(kst(2026, 11, 1, 10, 0)).toISOString()).toBe("2026-11-01T01:00:00.000Z");
+    expect(new Date(kst(2026, 11, 7, 0, 5)).toISOString()).toBe("2026-11-06T15:05:00.000Z");
+  });
+
+  it("D5 23:59 KST에는 만료일(D7)이 모레라 null", () => {
+    expect(guestExpiryDay(data, kst(2026, 11, 6, 23, 59))).toBeNull();
+  });
+
+  it.each([
+    ["D6 00:05", kst(2026, 11, 7, 0, 5)],
+    ["D6 09:59", kst(2026, 11, 7, 9, 59)],
+    ["D6 23:59", kst(2026, 11, 7, 23, 59)],
+  ])("%s KST에는 만료일이 내일이라 tomorrow", (_name, now) => {
+    expect(guestExpiryDay(data, now)).toBe("tomorrow");
+  });
+
+  it.each([
+    ["D7 00:00", kst(2026, 11, 8, 0, 0)],
+    ["D7 09:59", kst(2026, 11, 8, 9, 59)],
+  ])("%s KST에는 아직 만료 전이고 만료일이 오늘이라 today", (_name, now) => {
+    expect(guestExpiryDay(data, now)).toBe("today");
+  });
+
+  it("D7 10:00 KST(만료 시각)부터는 null", () => {
+    expect(guestExpiryDay(data, kst(2026, 11, 8, 10, 0))).toBeNull();
+  });
+
+  it("firstUsedAt이 null이면 null", () => {
+    expect(guestExpiryDay(withFirstUsed(null), kst(2026, 11, 7, 0, 5))).toBeNull();
+  });
+
+  it("now를 생략하면 현재 시각을 쓴다", () => {
+    expect(guestExpiryDay(withFirstUsed(Date.now() - 6 * DAY - 60_000))).not.toBeNull();
+    expect(guestExpiryDay(withFirstUsed(Date.now()))).toBeNull();
   });
 });

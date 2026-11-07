@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToString } from "react-dom/server";
 import { act, render, screen, fireEvent, waitFor } from "@/test/render";
 
-const { purgeSpy, peekSpy, daysLeftSpy, dismissSpy, toastSpy, mutateSpy, listeners } = vi.hoisted(
+const { purgeSpy, peekSpy, expiryDaySpy, dismissSpy, toastSpy, mutateSpy, listeners } = vi.hoisted(
   () => ({
     purgeSpy: vi.fn(),
     peekSpy: vi.fn(),
-    daysLeftSpy: vi.fn(),
+    expiryDaySpy: vi.fn(),
     dismissSpy: vi.fn(),
     toastSpy: vi.fn(),
     mutateSpy: vi.fn(),
@@ -17,7 +17,7 @@ const { purgeSpy, peekSpy, daysLeftSpy, dismissSpy, toastSpy, mutateSpy, listene
 vi.mock("@/lib/guest/store", () => ({
   purgeIfExpired: purgeSpy,
   peekGuestData: peekSpy,
-  guestDaysLeft: daysLeftSpy,
+  guestExpiryDay: expiryDaySpy,
   markDismissed: dismissSpy,
   hasGuestRecords: (d: { tasks: unknown[] }) => d.tasks.length > 0,
   subscribeGuestStore: (listener: () => void) => {
@@ -39,7 +39,7 @@ describe("GuestLifecycle", () => {
   beforeEach(() => {
     purgeSpy.mockReset().mockReturnValue("active");
     peekSpy.mockReset().mockReturnValue(data(4));
-    daysLeftSpy.mockReset().mockReturnValue(1);
+    expiryDaySpy.mockReset().mockReturnValue("tomorrow");
     dismissSpy.mockReset();
     toastSpy.mockReset();
     mutateSpy.mockReset();
@@ -47,18 +47,18 @@ describe("GuestLifecycle", () => {
   });
 
   it("저장소가 바뀌었다고 알리면 다시 판단해 모달을 연다", async () => {
-    daysLeftSpy.mockReturnValue(2);
+    expiryDaySpy.mockReturnValue(null);
     render(<GuestLifecycle />);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    daysLeftSpy.mockReturnValue(1);
+    expiryDaySpy.mockReturnValue("tomorrow");
     act(() => listeners.forEach((l) => l()));
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("만료되었으면 저장소를 비우고 한 줄로 알리고 SWR을 다시 불러온다", () => {
     purgeSpy.mockReturnValue("expired");
-    daysLeftSpy.mockReturnValue(0);
+    expiryDaySpy.mockReturnValue(null);
     render(<GuestLifecycle />);
     expect(toastSpy).toHaveBeenCalledTimes(1);
     expect(mutateSpy).toHaveBeenCalledTimes(1);
@@ -67,18 +67,27 @@ describe("GuestLifecycle", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("만료 하루 전부터 모달을 한 번 보여 준다", async () => {
+  it("만료일(KST)이 내일이면 모달을 한 번 보여 준다", async () => {
     render(<GuestLifecycle />);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("내일이면 체험 기간이 끝나요")).toBeTruthy();
     expect(screen.getByText(/기록 4개/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "기록 저장하기" }).getAttribute("href")).toBe("/join");
     expect(toastSpy).not.toHaveBeenCalled();
   });
 
+  it("만료일(KST)이 오늘이면 오늘 끝난다고 알린다", async () => {
+    expiryDaySpy.mockReturnValue("today");
+    render(<GuestLifecycle />);
+    await screen.findByRole("dialog");
+    expect(screen.getByText("오늘 체험 기간이 끝나요")).toBeTruthy();
+    expect(screen.getByText(/기록 4개/)).toBeTruthy();
+  });
+
   it("모달을 닫으면 다시 열지 않는다", async () => {
     render(<GuestLifecycle />);
     await screen.findByRole("dialog");
-    fireEvent.click(screen.getByRole("button", { name: "나중에" }));
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect(dismissSpy).toHaveBeenCalledWith("expiryModal");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -96,13 +105,13 @@ describe("GuestLifecycle", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("남은 기간이 하루보다 많거나 과제가 0개이면 모달이 없다", () => {
-    daysLeftSpy.mockReturnValue(2);
+  it("만료일이 오늘·내일이 아니거나 과제가 0개이면 모달이 없다", () => {
+    expiryDaySpy.mockReturnValue(null);
     const { unmount } = render(<GuestLifecycle />);
     expect(screen.queryByRole("dialog")).toBeNull();
     unmount();
 
-    daysLeftSpy.mockReturnValue(1);
+    expiryDaySpy.mockReturnValue("tomorrow");
     peekSpy.mockReturnValue(data(0));
     render(<GuestLifecycle />);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -115,7 +124,7 @@ describe("GuestLifecycle", () => {
     unmount();
 
     peekSpy.mockReturnValue(data(3));
-    daysLeftSpy.mockReturnValue(null);
+    expiryDaySpy.mockReturnValue(null);
     render(<GuestLifecycle />);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

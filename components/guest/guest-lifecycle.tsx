@@ -14,35 +14,39 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  guestDaysLeft,
+  guestExpiryDay,
   hasGuestRecords,
   markDismissed,
   peekGuestData,
   purgeIfExpired,
   subscribeGuestStore,
+  type GuestExpiryDay,
 } from "@/lib/guest/store";
 
-/** 만료 하루 전(남은 기간 1일)이고 기록이 있으며 아직 닫지 않았다면 남은 항목 수, 아니면 0. */
-const getExpiringTaskCount = () => {
+/** 기록이 있고 아직 닫지 않았으며 만료일(KST)이 오늘·내일이면 그 날, 아니면 null. 스냅샷이라 원시값만 돌려준다. */
+const getExpiryDay = (): GuestExpiryDay | null => {
   const data = peekGuestData();
-  if (data === null || data.dismissed.expiryModal || !hasGuestRecords(data)) return 0;
-  return guestDaysLeft(data) === 1 ? data.tasks.length : 0;
+  if (data === null || data.dismissed.expiryModal || !hasGuestRecords(data)) return null;
+  return guestExpiryDay(data);
 };
+const getTaskCount = () => peekGuestData()?.tasks.length ?? 0;
 // 서버 렌더와 첫 hydration 렌더는 저장소를 읽지 않으므로 모달이 없다.
-const getServerExpiringTaskCount = () => 0;
+const getServerExpiryDay = () => null;
+const getServerTaskCount = () => 0;
 
-// 앱을 열 때 만료 여부를 한 번 검사하고, 만료 하루 전이면 모달을 보여 준다.
+// 앱을 열 때 만료 여부를 한 번 검사하고, 만료일(KST)이 오늘이나 내일이면 모달을 보여 준다.
 export function GuestLifecycle() {
-  const expiringTaskCount = useSyncExternalStore(
-    subscribeGuestStore,
-    getExpiringTaskCount,
-    getServerExpiringTaskCount,
-  );
+  const expiryDay = useSyncExternalStore(subscribeGuestStore, getExpiryDay, getServerExpiryDay);
+  const taskCount = useSyncExternalStore(subscribeGuestStore, getTaskCount, getServerTaskCount);
   const [closed, setClosed] = useState(false);
-  const open = expiringTaskCount > 0 && !closed;
-  // 닫으면 dismissed 저장으로 스냅샷이 0이 되지만, 닫힘 애니메이션 동안에는 열려 있던 때의 개수를 계속 보여 준다.
-  const [shownTaskCount, setShownTaskCount] = useState(0);
-  if (open && shownTaskCount !== expiringTaskCount) setShownTaskCount(expiringTaskCount);
+  // 닫으면 dismissed 저장으로 스냅샷이 바뀌지만, 닫힘 애니메이션 동안에는 열려 있던 때의 날짜·개수를 계속 보여 준다.
+  const [shown, setShown] = useState<{ day: GuestExpiryDay; taskCount: number }>({
+    day: "tomorrow",
+    taskCount: 0,
+  });
+  if (expiryDay !== null && !closed && (shown.day !== expiryDay || shown.taskCount !== taskCount)) {
+    setShown({ day: expiryDay, taskCount });
+  }
 
   useEffect(() => {
     if (purgeIfExpired() === "expired") {
@@ -59,17 +63,19 @@ export function GuestLifecycle() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={close}>
+    <Dialog open={expiryDay !== null && !closed} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>내일이면 체험 기간이 끝나요</DialogTitle>
+          <DialogTitle>
+            {shown.day === "today" ? "오늘 체험 기간이 끝나요" : "내일이면 체험 기간이 끝나요"}
+          </DialogTitle>
           <DialogDescription>
-            기록 {shownTaskCount}개가 곧 삭제돼요. 가입하면 기록을 계정으로 옮겨 계속 쓸 수 있어요.
+            기록 {shown.taskCount}개가 곧 삭제돼요. 가입하면 기록을 계정으로 옮겨 계속 쓸 수 있어요.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={close}>
-            나중에
+            닫기
           </Button>
           <Link href="/join" onClick={close} className={buttonVariants()}>
             기록 저장하기
