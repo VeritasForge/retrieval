@@ -4,6 +4,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { GuestSaveLink } from "@/components/guest/guest-save-link";
 import { GuestTopBar } from "@/components/guest/guest-top-bar";
 import { GuestLifecycle } from "@/components/guest/guest-lifecycle";
+import { GuestImportRunner } from "@/components/guest/guest-import-runner";
 import { Toaster } from "@/components/ui/sonner";
 import { GuestModeProvider } from "@/components/guest/guest-mode-provider";
 
@@ -26,6 +27,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         </main>
         <MobileNav />
         {isGuest && <GuestLifecycle />}
+        {!isGuest && <GuestImportRunner />}
         {/* toast를 쓰는 게스트 만료 안내와 로그인 사용자 안내가 함께 쓰므로 게스트 여부와 무관하게 한 번만 둔다. */}
         <Toaster />
         {isGuest && (
