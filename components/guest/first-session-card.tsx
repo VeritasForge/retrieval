@@ -29,9 +29,8 @@ export function FirstSessionCard({ completedTodayCount }: { completedTodayCount:
       aria-label="기록 저장 안내"
       className="relative mb-4 rounded-xl border bg-card p-4 pr-12 text-sm"
     >
-      <p className="font-medium">첫 복습을 마쳤어요. 오늘 {completedTodayCount}개를 완료했어요.</p>
-      <p className="mt-1 text-muted-foreground">
-        가입하면 이 기록을 계정에 저장하고 다른 기기에서도 이어서 쓸 수 있어요.
+      <p className="font-medium">
+        오늘 복습한 {completedTodayCount}개를 계속 이어가려면 가입하세요.
       </p>
       <Link href="/join" className={buttonVariants({ size: "sm", className: "mt-3" })}>
         기록 저장하기
