@@ -40,13 +40,17 @@ describe("SettingsPage (RSC async)", () => {
     expect(screen.getByTestId("sign-out-button")).toBeTruthy();
   });
 
-  // [Boundary] session=null → name/email 모두 "-" fallback (?? 분기)
-  it("[Boundary] session null → 이름/이메일 모두 '-' fallback", async () => {
+  // [Boundary] session=null → 게스트 체험 중: 프로필·로그아웃 대신 체험 안내 + 로그인·가입 링크, 테마는 유지
+  it("[Boundary] session null → 체험 안내 + 로그인·가입 링크 (프로필/로그아웃 없음, 테마 유지)", async () => {
     authSpy.mockResolvedValue(null);
     const ui = await SettingsPage();
     render(ui);
-    // 이름/이메일 두 군데 모두 "-"
-    expect(screen.getAllByText("-").length).toBe(2);
+    expect(screen.getByText("체험 중이에요")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "로그인" }).getAttribute("href")).toBe("/login");
+    expect(screen.getByRole("link", { name: "가입" }).getAttribute("href")).toBe("/signup");
+    expect(screen.queryByText("프로필")).toBeNull();
+    expect(screen.queryByTestId("sign-out-button")).toBeNull();
+    expect(screen.getByTestId("theme-selector")).toBeTruthy();
   });
 
   // [Boundary] session 있으나 user.name/email 누락 → "-" fallback
