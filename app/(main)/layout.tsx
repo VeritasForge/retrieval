@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { GuestTopBar } from "@/components/guest/guest-top-bar";
 import { GuestModeProvider } from "@/components/guest/guest-mode-provider";
 
 // 비로그인 방문자도 (main) 라우트에 들어올 수 있다(proxy.ts가 통과시킨다).
@@ -15,7 +16,10 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       <div className="flex min-h-screen">
         <Sidebar />
         <main className="flex-1 pb-16 md:pb-0">
-          <div className="mx-auto max-w-4xl p-4 md:p-6">{children}</div>
+          <div className="mx-auto max-w-4xl p-4 md:p-6">
+            {isGuest && <GuestTopBar />}
+            {children}
+          </div>
         </main>
         <MobileNav />
       </div>

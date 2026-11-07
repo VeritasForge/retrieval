@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import Link from "next/link";
+import { useIsGuest } from "@/components/guest/guest-mode-provider";
 import { useUiStore } from "@/stores/ui-store";
 import { today } from "@/lib/utils";
 
@@ -36,6 +38,8 @@ type AddTaskModalProps = {
 
 export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProps) {
   const { addTaskModalOpen, closeAddTaskModal } = useUiStore();
+  const isGuest = useIsGuest();
+  const hasLockedSm2 = isGuest && strategies.some((s) => s.type === "sm2");
 
   const defaultCategoryId = useMemo(
     () => categories.find((c) => c.name === "알고리즘")?.id ?? categories[0]?.id ?? "",
@@ -117,12 +121,20 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
               </SelectTrigger>
               <SelectContent>
                 {strategies.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
+                  <SelectItem key={s.id} value={s.id} disabled={isGuest && s.type === "sm2"}>
                     {s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {hasLockedSm2 && (
+              <p className="text-xs text-muted-foreground">
+                SM-2는{" "}
+                <Link href="/join" className="underline">
+                  가입하면 쓸 수 있어요
+                </Link>
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

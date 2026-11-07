@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import Link from "next/link";
+import { useIsGuest } from "@/components/guest/guest-mode-provider";
 import { useUiStore } from "@/stores/ui-store";
 import { Trash2 } from "lucide-react";
 
@@ -37,6 +39,8 @@ type EditTaskModalProps = {
 
 export function EditTaskModal({ categories, strategies, onEdit, onDelete }: EditTaskModalProps) {
   const { editTaskTarget, closeEditTaskModal } = useUiStore();
+  const isGuest = useIsGuest();
+  const hasLockedSm2 = isGuest && strategies.some((s) => s.type === "sm2");
   const [categoryId, setCategoryId] = useState("");
   const [strategyId, setStrategyId] = useState("");
   const [studyDate, setStudyDate] = useState("");
@@ -123,12 +127,20 @@ export function EditTaskModal({ categories, strategies, onEdit, onDelete }: Edit
               </SelectTrigger>
               <SelectContent>
                 {strategies.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
+                  <SelectItem key={s.id} value={s.id} disabled={isGuest && s.type === "sm2"}>
                     {s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {hasLockedSm2 && (
+              <p className="text-xs text-muted-foreground">
+                SM-2는{" "}
+                <Link href="/join" className="underline">
+                  가입하면 쓸 수 있어요
+                </Link>
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
