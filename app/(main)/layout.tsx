@@ -3,6 +3,8 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { GuestSaveLink } from "@/components/guest/guest-save-link";
 import { GuestTopBar } from "@/components/guest/guest-top-bar";
+import { GuestLifecycle } from "@/components/guest/guest-lifecycle";
+import { Toaster } from "@/components/ui/sonner";
 import { GuestModeProvider } from "@/components/guest/guest-mode-provider";
 
 // 비로그인 방문자도 (main) 라우트에 들어올 수 있다(proxy.ts가 통과시킨다).
@@ -23,6 +25,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           </div>
         </main>
         <MobileNav />
+        {isGuest && <GuestLifecycle />}
+        {/* toast를 쓰는 게스트 만료 안내와 로그인 사용자 안내가 함께 쓰므로 게스트 여부와 무관하게 한 번만 둔다. */}
+        <Toaster />
         {isGuest && (
           // 모바일은 하단 내비(높이 약 4rem) 위로, 데스크톱은 우하단 구석에 띄운다.
           <div className="fixed bottom-20 right-4 z-40 rounded-full border bg-background px-3 py-1.5 text-xs shadow-sm md:bottom-4">

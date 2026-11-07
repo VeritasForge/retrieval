@@ -21,6 +21,7 @@ import {
 } from "@/lib/dashboard-mutations";
 import { Plus } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { FirstSessionCard } from "@/components/guest/first-session-card";
 
 type DashboardData = {
   today: any[];
@@ -127,6 +128,9 @@ export default function DashboardPage() {
   }
 
   const totalToday = data.today.length + data.completed.length;
+  // 문제를 푸는 도중에는 안내하지 않고, 오늘 할 복습을 모두 마친 화면에서만 보여 준다.
+  const sessionFinished =
+    data.today.length === 0 && data.overdue.length === 0 && data.completed.length > 0;
 
   return (
     <>
@@ -136,6 +140,7 @@ export default function DashboardPage() {
         completedToday={data.completed.length}
         streak={streak}
       />
+      {sessionFinished && <FirstSessionCard completedTodayCount={data.completed.length} />}
       <TodayReviews
         reviews={data.today}
         onComplete={handleComplete}
