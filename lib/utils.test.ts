@@ -5,6 +5,7 @@ import {
   daysBetween,
   isPast,
   formatDate,
+  kstDateOf,
   getKstDayOfWeek,
   normalizeForStorageUse,
   normalizeForKeyUse,
@@ -473,5 +474,19 @@ describe("assertSameOriginJsonRequest()", () => {
     } catch (e) {
       expect((e as Error).message).toBe("referer mismatch");
     }
+  });
+});
+
+describe("kstDateOf", () => {
+  it("UTC 15:00은 KST 다음 날 자정이다", () => {
+    expect(kstDateOf("2026-11-06T15:00:00Z")).toBe("2026-11-07");
+  });
+
+  it("UTC 14:59:59는 KST 같은 날이다", () => {
+    expect(kstDateOf("2026-11-06T14:59:59Z")).toBe("2026-11-06");
+  });
+
+  it("Date 인스턴스도 받는다", () => {
+    expect(kstDateOf(new Date("2026-11-06T15:00:00Z"))).toBe("2026-11-07");
   });
 });

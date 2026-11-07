@@ -35,6 +35,11 @@ export function today(): string {
   return KST_FORMATTER.format(new Date());
 }
 
+/** Date 또는 ISO 문자열을 KST 기준 YYYY-MM-DD로 변환 */
+export function kstDateOf(d: Date | string): string {
+  return KST_FORMATTER.format(typeof d === "string" ? new Date(d) : d);
+}
+
 export function addDays(dateStr: string, days: number): string {
   const base = dateStringToKstMillis(dateStr);
   return kstMillisToDateString(base + days * 86400000);

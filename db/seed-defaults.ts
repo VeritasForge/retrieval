@@ -11,27 +11,15 @@ import { pathToFileURL } from "node:url";
 import { db, type Db, type Tx } from "./index";
 import { categories, strategies } from "./schema";
 import { eq } from "drizzle-orm";
+import { DEFAULT_CATEGORIES, DEFAULT_STRATEGIES } from "@/lib/default-data";
 
 // v9 P0-2: db 또는 transaction(tx) 둘 다 받는 executor 타입.
 // /verify 성공 트랜잭션에서 seedDefaultsForUser(userId, tx)로 호출하면 users INSERT와
 // 원자적으로 묶여 롤백 시 seed도 함께 취소됨. CLI/dev는 default(db)로 후방 호환.
 type Executor = Db | Tx;
 
-export const DEFAULT_CATEGORIES = [
-  { name: "독서", iconName: "menu_book", colorHex: "10B981", displayOrder: 0 },
-  { name: "알고리즘", iconName: "code", colorHex: "6366F1", displayOrder: 1 },
-  { name: "강의", iconName: "school", colorHex: "F59E0B", displayOrder: 2 },
-  { name: "메모", iconName: "description", colorHex: "F43F5E", displayOrder: 3 },
-  { name: "CS", iconName: "cpu", colorHex: "8B5CF6", displayOrder: 4 },
-  { name: "System Design", iconName: "network", colorHex: "0EA5E9", displayOrder: 5 },
-] as const;
-
-export const DEFAULT_STRATEGIES = [
-  { name: "에빙하우스 (표준)", type: "fixed" as const, intervals: [1, 3, 7, 14, 30] },
-  { name: "피보나치 (자연)", type: "fixed" as const, intervals: [1, 2, 3, 5, 8, 13] },
-  { name: "단기 집중 (스피드)", type: "fixed" as const, intervals: [1, 3, 6, 10] },
-  { name: "SM-2 (적응형)", type: "sm2" as const, intervals: null },
-] as const;
+// 상수는 클라이언트에서도 쓰도록 lib/default-data.ts로 옮겼다. 기존 import 경로 유지를 위해 다시 내보낸다.
+export { DEFAULT_CATEGORIES, DEFAULT_STRATEGIES };
 
 export async function seedDefaultsForUser(userId: string, executor: Executor = db) {
   const existingCats = await executor.select().from(categories).where(eq(categories.userId, userId));
