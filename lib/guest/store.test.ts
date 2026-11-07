@@ -82,6 +82,25 @@ describe("guest store", () => {
     expect(peekGuestData()).toBeNull();
   });
 
+  it.each([
+    ["version만 있는 객체", { version: 1 }],
+    ["tasks가 배열이 아님", { ...createInitialGuestData(), tasks: "x" }],
+    ["dismissed 값이 boolean이 아님", { ...createInitialGuestData(), dismissed: { firstSessionCard: 1, expiryModal: false } }],
+    ["dismissed가 없음", { ...createInitialGuestData(), dismissed: null }],
+    ["guestId가 문자열이 아님", { ...createInitialGuestData(), guestId: 1 }],
+    ["firstUsedAt이 파싱되지 않는 문자열", { ...createInitialGuestData(), firstUsedAt: "garbage" }],
+    ["firstUsedAt이 문자열도 null도 아님", { ...createInitialGuestData(), firstUsedAt: 5 }],
+    ["JSON null", null],
+  ])("구조가 깨진 저장값(%s)이면 초기 데이터로 새로 시작한다", (_name, value) => {
+    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(value));
+    expect(peekGuestData()).toBeNull();
+    const data = readGuestData();
+    expect(data.categories.length).toBe(6);
+    expect(data.firstUsedAt).toBeNull();
+    expect(hasGuestRecords(data)).toBe(false);
+    expect(purgeIfExpired(T0)).toBe("active");
+  });
+
   it("setItem이 QuotaExceededError를 던지면 메모리로 계속 동작하고 isGuestStorageAvailable이 false가 된다", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");

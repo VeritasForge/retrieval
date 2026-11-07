@@ -50,14 +50,35 @@ export function createInitialGuestData(): GuestData {
   };
 }
 
+/** 최상위 형태만 확인한다(행 내용까지는 검증하지 않음). 깨진 값이 앱 오류나 만료 누락을 일으키지 않게 막는다. */
+function isGuestData(x: unknown): x is GuestData {
+  if (x === null || typeof x !== "object") return false;
+  const d = x as Record<string, unknown>;
+  const dismissed = d.dismissed as Record<string, unknown> | null;
+  return (
+    d.version === 1 &&
+    typeof d.guestId === "string" &&
+    Array.isArray(d.categories) &&
+    Array.isArray(d.strategies) &&
+    Array.isArray(d.tasks) &&
+    Array.isArray(d.reviews) &&
+    dismissed !== null &&
+    typeof dismissed === "object" &&
+    typeof dismissed.firstSessionCard === "boolean" &&
+    typeof dismissed.expiryModal === "boolean" &&
+    (d.firstUsedAt === null ||
+      (typeof d.firstUsedAt === "string" && Number.isFinite(Date.parse(d.firstUsedAt))))
+  );
+}
+
 /** 저장된 값을 읽는다. 없거나 깨졌거나 version이 다르면 null. */
 function load(): GuestData | null {
   if (!storageAvailable) return memory;
   try {
     const raw = localStorage.getItem(GUEST_STORAGE_KEY);
     if (raw === null) return null;
-    const parsed = JSON.parse(raw) as GuestData | null;
-    return parsed !== null && typeof parsed === "object" && parsed.version === 1 ? parsed : null;
+    const parsed: unknown = JSON.parse(raw);
+    return isGuestData(parsed) ? parsed : null;
   } catch {
     return null;
   }
