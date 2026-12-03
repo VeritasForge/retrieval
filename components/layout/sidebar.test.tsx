@@ -26,13 +26,15 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     className,
+    prefetch,
     children,
   }: {
     href: string;
     className: string;
+    prefetch?: boolean;
     children: React.ReactNode;
   }) => (
-    <a href={href} className={className} data-testid={`nav-${href}`}>
+    <a href={href} className={className} data-testid={`nav-${href}`} data-prefetch={String(prefetch)}>
       {children}
     </a>
   ),
@@ -90,4 +92,14 @@ describe("Sidebar", () => {
   });
 
   // 순수 네비 컴포넌트 — [Error] 자연 부재 (외부 IO 없음).
+
+  // 메뉴 화면은 요청마다 서버에서 그려져 기본으로는 미리 받아지지 않는다.
+  // prefetch를 켜야 클릭할 때 서버 응답을 기다리지 않는다.
+  it("[Happy] 메뉴 링크 5개 모두 미리 받기(prefetch)가 켜져 있다", () => {
+    pathnameHolder.value = "/";
+    render(<Sidebar />);
+    for (const href of ["/", "/statistics", "/categories", "/strategies", "/settings"]) {
+      expect(screen.getByTestId(`nav-${href}`).getAttribute("data-prefetch")).toBe("true");
+    }
+  });
 });

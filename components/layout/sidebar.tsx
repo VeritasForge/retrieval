@@ -38,7 +38,9 @@ export function Sidebar() {
         {NAV_ITEMS.map((item) => {
           const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           return (
-            <Link key={item.href} href={item.href} className={cn(
+            // prefetch: 이 화면들은 요청마다 서버에서 그려져 기본으로는 미리 받아지지 않는다.
+            // 켜 두면 메뉴가 보일 때 미리 받아, 클릭할 때 서버 응답을 기다리지 않는다.
+            <Link key={item.href} href={item.href} prefetch className={cn(
               "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all",
               isActive
                 ? "neon-accent-bar bg-sidebar-accent text-sidebar-accent-foreground before:left-0"
