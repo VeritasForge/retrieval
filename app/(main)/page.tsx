@@ -18,6 +18,10 @@ import {
   STATISTICS_KEY,
   revalidateReviewsOnly,
   revalidateReviewsAndStats,
+  mutateReviewsOptimistically,
+  applyComplete,
+  applyReset,
+  applyDeleteTask,
 } from "@/lib/dashboard-mutations";
 import { Plus } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -53,14 +57,20 @@ export default function DashboardPage() {
   // complete / overdueContinue / delete → stats 영향 (revalidateReviewsAndStats)
   // add / edit / overdueReset → stats 영향 없음 (revalidateReviewsOnly)
   // ce-code-review P1 #3 (over-invalidation) 해결.
+  // complete / overdueContinue / overdueReset / delete는 서버 응답을 기다리지 않고 목록을 먼저 바꾼다.
+  // 실패하면 mutateReviewsOptimistically가 누르기 전 목록으로 되돌리고 안내를 띄운다.
 
   async function handleComplete(reviewId: string, rating?: number) {
-    await apiFetch(`/api/reviews/${reviewId}/complete`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating }),
+    await mutateReviewsOptimistically({
+      update: (d) => applyComplete(d, reviewId),
+      request: () =>
+        apiFetch(`/api/reviews/${reviewId}/complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rating }),
+        }),
+      revalidate: revalidateReviewsAndStats,
     });
-    revalidateReviewsAndStats();
   }
 
   async function handleAddTask(taskData: {
@@ -92,27 +102,36 @@ export default function DashboardPage() {
   }
 
   async function handleDeleteTask(taskId: string) {
-    await apiFetch(`/api/tasks/${taskId}`, {
-      method: "DELETE",
+    await mutateReviewsOptimistically({
+      update: (d) => applyDeleteTask(d, taskId),
+      request: () => apiFetch(`/api/tasks/${taskId}`, { method: "DELETE" }),
+      revalidate: revalidateReviewsAndStats,
     });
-    revalidateReviewsAndStats();
   }
 
   async function handleOverdueContinue(reviewId: string) {
-    await apiFetch(`/api/reviews/${reviewId}/complete`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+    await mutateReviewsOptimistically({
+      update: (d) => applyComplete(d, reviewId),
+      request: () =>
+        apiFetch(`/api/reviews/${reviewId}/complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+      revalidate: revalidateReviewsAndStats,
     });
-    revalidateReviewsAndStats();
   }
 
   async function handleOverdueReset(reviewId: string) {
-    await apiFetch(`/api/reviews/${reviewId}/reset`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    await mutateReviewsOptimistically({
+      update: (d) => applyReset(d, reviewId),
+      request: () =>
+        apiFetch(`/api/reviews/${reviewId}/reset`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        }),
+      revalidate: revalidateReviewsOnly,
     });
-    revalidateReviewsOnly();
   }
 
   if (reviewsError) {

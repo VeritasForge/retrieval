@@ -371,4 +371,64 @@ describe("DashboardPage", () => {
     render(<DashboardPage />);
     expect(screen.getByTestId("summary").textContent).toContain("streak:0");
   });
+
+  // 누르는 즉시 화면 목록을 먼저 바꾸고(revalidate:false) 그 뒤에 저장 요청을 보낸다.
+  describe("먼저 반영 후 저장", () => {
+    const entry = (id: string, taskId: string) => ({
+      review: { id, status: "pending" },
+      task: { id: taskId },
+    });
+    const lists = {
+      today: [entry("review-1", "task-1")],
+      overdue: [entry("review-2", "task-2"), entry("review-3", "task-3")],
+      completed: [],
+      upcoming: [entry("review-9", "task-1")],
+    };
+    type Lists = {
+      today: unknown[];
+      overdue: unknown[];
+      completed: { review: { id: string; status: string } }[];
+      upcoming: unknown[];
+    };
+
+    async function clickAndGetUpdater(testId: string) {
+      mockUseSWRFor();
+      render(<DashboardPage />);
+      (await screen.findByTestId(testId)).click();
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+      const [key, updater, options] = mutateSpy.mock.calls[0];
+      expect(key).toBe(REVIEWS_KEY);
+      expect(options).toEqual({ revalidate: false });
+      expect(mutateSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(global.fetch).mock.invocationCallOrder[0]
+      );
+      return (updater as (d: typeof lists) => Lists)(lists);
+    }
+
+    it("완료: 요청 전에 오늘 항목을 완료 목록으로 옮긴다", async () => {
+      const next = await clickAndGetUpdater("complete-btn");
+      expect(next.today).toEqual([]);
+      expect(next.completed.map((e) => e.review.id)).toEqual(["review-1"]);
+      expect(next.completed[0].review.status).toBe("completed");
+    });
+
+    it("밀린 복습 계속: 요청 전에 밀림 목록에서 빼고 완료 목록에는 넣지 않는다", async () => {
+      const next = await clickAndGetUpdater("overdue-continue-btn");
+      expect(next.overdue).toEqual([entry("review-3", "task-3")]);
+      expect(next.completed).toEqual([]);
+    });
+
+    it("밀린 복습 초기화: 요청 전에 밀림 목록에서 뺀다", async () => {
+      const next = await clickAndGetUpdater("overdue-reset-btn");
+      expect(next.overdue).toEqual([entry("review-2", "task-2")]);
+    });
+
+    it("삭제: 요청 전에 그 작업의 항목을 모든 목록에서 뺀다", async () => {
+      const next = await clickAndGetUpdater("delete-btn");
+      expect(next.today).toEqual([]);
+      expect(next.upcoming).toEqual([]);
+      expect(next.overdue).toHaveLength(2);
+    });
+  });
 });
