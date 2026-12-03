@@ -392,18 +392,25 @@ describe("DashboardPage", () => {
     };
 
     async function clickAndGetUpdater(testId: string) {
+      // 실제 swr처럼, 함수가 오면 현재 목록(lists)으로 불러 준다.
+      mutateSpy.mockImplementation((_key: string, data: unknown) =>
+        typeof data === "function" ? (data as (d: typeof lists) => unknown)(lists) : data
+      );
       mockUseSWRFor();
       render(<DashboardPage />);
       (await screen.findByTestId(testId)).click();
       await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
-      const [key, updater, options] = mutateSpy.mock.calls[0];
-      expect(key).toBe(REVIEWS_KEY);
-      expect(options).toEqual({ revalidate: false });
-      expect(mutateSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      // 화면 목록을 새 값으로 바꾼 호출: (REVIEWS_KEY, 목록 객체, { revalidate: false })
+      const shownAt = mutateSpy.mock.calls.findIndex(
+        ([key, data]) => key === REVIEWS_KEY && typeof data === "object"
+      );
+      expect(shownAt).toBeGreaterThanOrEqual(0);
+      expect(mutateSpy.mock.calls[shownAt][2]).toEqual({ revalidate: false });
+      expect(mutateSpy.mock.invocationCallOrder[shownAt]).toBeLessThan(
         vi.mocked(global.fetch).mock.invocationCallOrder[0]
       );
-      return (updater as (d: typeof lists) => Lists)(lists);
+      return mutateSpy.mock.calls[shownAt][1] as Lists;
     }
 
     it("완료: 요청 전에 오늘 항목을 완료 목록으로 옮긴다", async () => {

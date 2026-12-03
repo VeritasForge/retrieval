@@ -271,13 +271,17 @@ describe("CategoriesPage", () => {
       await waitFor(() => expect(mutateCategoriesSpy).toHaveBeenLastCalledWith());
     });
 
-    it("요청이 던져도(네트워크 오류) 원래 목록으로 되돌리고 안내한다", async () => {
+    // 서버에 닿지 못했는데 다시 받으면 그것도 실패해 화면 전체가 "불러오지 못했습니다"로 바뀐다.
+    it("요청이 서버에 닿지 못하면(오프라인) 되돌리고 안내하되 다시 받지는 않는다", async () => {
       global.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       clickDeleteOnC2();
 
       await waitFor(() => expect(toastErrorSpy).toHaveBeenCalledWith(SAVE_FAILED_MESSAGE));
-      expect(mutateCategoriesSpy).toHaveBeenCalledWith(categories, { revalidate: false });
-      await waitFor(() => expect(mutateCategoriesSpy).toHaveBeenLastCalledWith());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mutateCategoriesSpy.mock.calls).toEqual([
+        [[categories[0]], { revalidate: false }],
+        [categories, { revalidate: false }],
+      ]);
     });
   });
 });

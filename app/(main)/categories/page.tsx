@@ -74,15 +74,19 @@ export default function CategoriesPage() {
       previous.filter((c) => c.id !== id),
       { revalidate: false }
     );
+    let reachedServer = true;
+    let saved = false;
     try {
-      const res = await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+      saved = (await apiFetch(`/api/categories/${id}`, { method: "DELETE" })).ok;
     } catch {
-      await mutateCategories(previous, { revalidate: false });
-      toast.error(SAVE_FAILED_MESSAGE);
-    } finally {
-      mutateCategories();
+      reachedServer = false;
     }
+    if (!saved) {
+      mutateCategories(previous, { revalidate: false });
+      toast.error(SAVE_FAILED_MESSAGE);
+    }
+    // 서버에 닿지 못했으면(오프라인) 다시 받지 않는다 — 그것도 실패해 화면이 오류 안내로 바뀐다.
+    if (reachedServer) mutateCategories();
   }
 
   if (error) {
