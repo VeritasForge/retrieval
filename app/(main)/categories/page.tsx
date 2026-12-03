@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { fetcher } from "@/lib/fetcher";
-import { CATEGORIES_KEY } from "@/lib/dashboard-mutations";
+import { CATEGORIES_KEY, SAVE_FAILED_MESSAGE } from "@/lib/dashboard-mutations";
+import { toast } from "sonner";
 import { Plus, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 
@@ -65,9 +66,23 @@ export default function CategoriesPage() {
     mutateCategories();
   }
 
+  // 서버 응답을 기다리지 않고 목록에서 먼저 뺀다. 실패하면 되돌리고 안내한다.
   async function handleDelete(id: string) {
-    await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
-    mutateCategories();
+    const previous = categories;
+    // await하지 않는다 — 값만 바꾸는 호출이라 기다릴 것이 없고, 저장 요청을 곧바로 보낸다.
+    mutateCategories(
+      previous.filter((c) => c.id !== id),
+      { revalidate: false }
+    );
+    try {
+      const res = await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+    } catch {
+      await mutateCategories(previous, { revalidate: false });
+      toast.error(SAVE_FAILED_MESSAGE);
+    } finally {
+      mutateCategories();
+    }
   }
 
   if (error) {

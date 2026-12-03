@@ -12,6 +12,8 @@ vi.mock("swr", () => ({
   __esModule: true,
   default: useSWRSpy,
 }));
+const { toastErrorSpy } = vi.hoisted(() => ({ toastErrorSpy: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: toastErrorSpy } }));
 
 // Dialog mock — base-ui Dialog는 jsdom에서 portal/layout 제스처가 동작하지 않음.
 // open=true일 때만 children 렌더 + onOpenChange는 backdrop 클릭으로 트리거 가능.
@@ -37,6 +39,7 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 import CategoriesPage from "./page";
+import { SAVE_FAILED_MESSAGE } from "@/lib/dashboard-mutations";
 
 const categories = [
   {
@@ -233,5 +236,48 @@ describe("CategoriesPage", () => {
     expect(
       screen.getByText(/카테고리를 불러오지 못했습니다/)
     ).toBeTruthy();
+  });
+
+  // 삭제는 서버 응답을 기다리지 않고 목록에서 먼저 뺀다. 실패하면 되돌리고 안내한다.
+  describe("삭제: 먼저 반영 후 저장", () => {
+    function clickDeleteOnC2() {
+      toastErrorSpy.mockClear();
+      mockSWR({ data: categories });
+      render(<CategoriesPage />);
+      const iconButtons = screen
+        .getAllByRole("button")
+        .filter((b) => b.querySelector("svg") && b.textContent === "");
+      fireEvent.click(iconButtons[iconButtons.length - 1]);
+    }
+
+    it("요청 전에 삭제 대상이 빠진 목록으로 먼저 바꾼다", async () => {
+      clickDeleteOnC2();
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+      expect(mutateCategoriesSpy.mock.calls[0]).toEqual([[categories[0]], { revalidate: false }]);
+      expect(mutateCategoriesSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(global.fetch).mock.invocationCallOrder[0]
+      );
+      await waitFor(() => expect(mutateCategoriesSpy).toHaveBeenLastCalledWith());
+      expect(toastErrorSpy).not.toHaveBeenCalled();
+    });
+
+    it("응답이 실패 상태(409)면 원래 목록으로 되돌리고 안내한다", async () => {
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 409 } as Response);
+      clickDeleteOnC2();
+
+      await waitFor(() => expect(toastErrorSpy).toHaveBeenCalledWith(SAVE_FAILED_MESSAGE));
+      expect(mutateCategoriesSpy).toHaveBeenCalledWith(categories, { revalidate: false });
+      await waitFor(() => expect(mutateCategoriesSpy).toHaveBeenLastCalledWith());
+    });
+
+    it("요청이 던져도(네트워크 오류) 원래 목록으로 되돌리고 안내한다", async () => {
+      global.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      clickDeleteOnC2();
+
+      await waitFor(() => expect(toastErrorSpy).toHaveBeenCalledWith(SAVE_FAILED_MESSAGE));
+      expect(mutateCategoriesSpy).toHaveBeenCalledWith(categories, { revalidate: false });
+      await waitFor(() => expect(mutateCategoriesSpy).toHaveBeenLastCalledWith());
+    });
   });
 });
