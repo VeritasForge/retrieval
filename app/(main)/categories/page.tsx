@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { CategoryColorPicker } from "@/components/categories/color-picker";
 import { fetcher } from "@/lib/fetcher";
 import { CATEGORIES_KEY, SAVE_FAILED_MESSAGE } from "@/lib/dashboard-mutations";
 import { toast } from "sonner";
@@ -117,7 +118,6 @@ export default function CategoriesPage() {
                 style={{ backgroundColor: `#${cat.colorHex}` }}
               />
               <span className="flex-1 font-medium">{cat.name}</span>
-              <span className="text-xs text-muted-foreground">#{cat.colorHex}</span>
               <Button variant="ghost" size="icon" onClick={() => openEdit(cat)}>
                 <Pencil className="h-4 w-4" />
               </Button>
@@ -154,17 +154,11 @@ export default function CategoriesPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>색상 (HEX)</Label>
-              <div className="flex gap-2 items-center">
-                <Input
-                  value={form.colorHex}
-                  onChange={(e) => setForm({ ...form, colorHex: e.target.value })}
-                />
-                <div
-                  className="h-8 w-8 rounded border"
-                  style={{ backgroundColor: `#${form.colorHex}` }}
-                />
-              </div>
+              <Label>색상</Label>
+              <CategoryColorPicker
+                value={form.colorHex}
+                onChange={(colorHex) => setForm({ ...form, colorHex })}
+              />
             </div>
             <Button className="w-full" onClick={handleSave}>
               저장

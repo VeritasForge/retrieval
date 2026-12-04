@@ -80,13 +80,13 @@ describe("CategoriesPage", () => {
     } as Response);
   });
 
-  // [Happy] 카테고리 목록 렌더 — 이름 + colorHex
-  it("[Happy] 카테고리 목록 렌더 (이름 + colorHex)", () => {
+  // [Happy] 카테고리 목록 렌더 — 이름만. 색은 점으로만 보이고 hex 글자는 없다.
+  it("[Happy] 카테고리 목록 렌더 (이름만, hex 글자 없음)", () => {
     mockSWR({ data: categories });
     render(<CategoriesPage />);
     expect(screen.getByText("알고리즘")).toBeTruthy();
     expect(screen.getByText("수학")).toBeTruthy();
-    expect(screen.getByText("#6366F1")).toBeTruthy();
+    expect(screen.queryByText("#6366F1")).toBeNull();
   });
 
   // [Happy] 기본 카테고리는 삭제 버튼 미노출, 비기본은 노출
@@ -205,10 +205,68 @@ describe("CategoriesPage", () => {
     const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
     fireEvent.change(inputs[0], { target: { value: "X" } });
     fireEvent.change(inputs[1], { target: { value: "star" } });
-    fireEvent.change(inputs[2], { target: { value: "00FF00" } });
     expect(inputs[0].value).toBe("X");
     expect(inputs[1].value).toBe("star");
-    expect(inputs[2].value).toBe("00FF00");
+    expect(inputs).toHaveLength(2); // hex 글자 입력칸이 없어졌다
+    fireEvent.click(screen.getByRole("button", { name: "초록" }));
+    expect(screen.getByRole("button", { name: "초록" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("[Happy] 견본을 고르고 저장 → 그 색으로 POST", async () => {
+    mockSWR({ data: categories });
+    render(<CategoriesPage />);
+    fireEvent.click(screen.getByRole("button", { name: /추가/ }));
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "새이름" } });
+    fireEvent.click(screen.getByRole("button", { name: "초록" }));
+    // 견본을 누른 것만으로는 요청이 나가지 않고 창도 닫히지 않는다.
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("새 카테고리")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/categories",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ name: "새이름", iconName: "menu_book", colorHex: "10B981" }),
+        })
+      )
+    );
+  });
+
+  it("[Happy] 색 선택기에서 고르고 저장 → '#' 없는 대문자로 POST", async () => {
+    mockSWR({ data: categories });
+    render(<CategoriesPage />);
+    fireEvent.click(screen.getByRole("button", { name: /추가/ }));
+    fireEvent.change(screen.getByLabelText("다른 색 고르기"), { target: { value: "#00ff00" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/categories",
+        expect.objectContaining({
+          body: JSON.stringify({ name: "", iconName: "menu_book", colorHex: "00FF00" }),
+        })
+      )
+    );
+  });
+
+  it("[Boundary] 견본에 없는 색의 카테고리를 그대로 저장 → 색이 바뀌지 않는다", async () => {
+    mockSWR({ data: categories });
+    render(<CategoriesPage />);
+    const pencils = screen
+      .getAllByRole("button")
+      .filter((b) => b.querySelector("svg") && b.textContent === "");
+    fireEvent.click(pencils[1]); // c2(수학, FF0000)의 편집 버튼
+    expect(screen.getByTestId("custom-color").hasAttribute("data-selected")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/categories/c2",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ name: "수학", iconName: "book", colorHex: "FF0000" }),
+        })
+      )
+    );
   });
 
   // [Boundary] data 미정의(기본값 []) → 목록 비어도 정상 렌더
