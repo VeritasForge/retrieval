@@ -269,6 +269,18 @@ describe("CategoriesPage", () => {
     );
   });
 
+  it("[Boundary] 직접 고른 색 상태에서 견본을 누르면 견본만 선택된다", () => {
+    mockSWR({ data: categories });
+    render(<CategoriesPage />);
+    const pencils = screen
+      .getAllByRole("button")
+      .filter((b) => b.querySelector("svg") && b.textContent === "");
+    fireEvent.click(pencils[1]); // c2(수학, FF0000)의 편집 버튼
+    fireEvent.click(screen.getByRole("button", { name: "초록" }));
+    expect(screen.getByTestId("custom-color").hasAttribute("data-selected")).toBe(false);
+    expect(screen.getByRole("button", { name: "초록" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   // [Boundary] data 미정의(기본값 []) → 목록 비어도 정상 렌더
   it("[Boundary] data undefined → 빈 목록(기본 [])으로 렌더", () => {
     mockSWR({ data: undefined });
