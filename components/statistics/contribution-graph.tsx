@@ -23,7 +23,7 @@ type Props = {
 const WEEKDAY_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
 
 const INTENSITY_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: "bg-muted",
+  0: "bg-foreground/10",
   1: "bg-emerald-200 dark:bg-emerald-900",
   2: "bg-emerald-400 dark:bg-emerald-700",
   3: "bg-emerald-500 dark:bg-emerald-500",

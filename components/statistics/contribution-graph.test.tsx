@@ -147,5 +147,18 @@ describe("ContributionGraph", () => {
     }
   });
 
+  // [Regression] 0건 칸이 카드 배경(bg-muted와 같은 색)에 묻히지 않아야 한다
+  it("[Regression] 0건 칸과 범례 첫 칸은 bg-foreground/10 을 쓴다", () => {
+    render(
+      <ContributionGraph data={data} availableYears={[2026]} todayISO={todayISO} />
+    );
+    const emptyTile = screen.getByLabelText("2026-05-11: 0건");
+    expect(emptyTile.className).toContain("bg-foreground/10");
+    expect(emptyTile.className).not.toContain("bg-muted");
+
+    const legendFirst = screen.getByText("Less").nextElementSibling as HTMLElement;
+    expect(legendFirst.className).toContain("bg-foreground/10");
+  });
+
   // 외부 호출은 router.push 뿐 (위에서 검증). [Error] 별도 자연 부재.
 });
