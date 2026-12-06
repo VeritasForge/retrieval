@@ -80,3 +80,11 @@ docs/superpowers/
 # === Dump ===
 *.dump
 .env*
+
+# === AI 도구 작업 폴더 ===
+# 작업용 저장소 복사본
+.claude/worktrees/
+# 설계·구현 보조 도구의 목업과 진행 기록
+.superpowers/
+# 브라우저 자동화 도구의 스크린샷과 기록
+.playwright-mcp/
