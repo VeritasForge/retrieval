@@ -91,7 +91,7 @@ describe("EditTaskModal", () => {
     storeState.closeEditTaskModal.mockClear();
   });
 
-  // [Happy] editTaskTarget 있으면 useEffect로 기존 값 채워 렌더
+  // [Happy] editTaskTarget 있으면 기존 값 채워 렌더
   it("[Happy] target 있을 때 기존 값으로 폼 prefill + 다이얼로그 렌더", () => {
     render(
       <EditTaskModal categories={categories} strategies={strategies} onEdit={vi.fn()} onDelete={vi.fn()} />
@@ -101,6 +101,31 @@ describe("EditTaskModal", () => {
     // SelectValue children 함수 → 기존 categoryId/strategyId 라벨 표시
     expect(screen.getAllByText("알고리즘").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("에빙하우스").length).toBeGreaterThanOrEqual(1);
+  });
+
+  // [Happy] 열린 채로 편집 대상이 바뀌면 새 대상의 값으로 다시 채운다
+  it("[Happy] 편집 대상이 바뀌면 입력값을 새 대상의 값으로 바꾼다", () => {
+    const props = { categories, strategies, onEdit: vi.fn(), onDelete: vi.fn() };
+    const { rerender } = render(<EditTaskModal {...props} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "고치던 중" } });
+
+    storeState.editTaskTarget = { ...target, taskId: "t2", title: "다른 항목", studyDate: "2026-05-11" };
+    rerender(<EditTaskModal {...props} />);
+
+    expect((screen.getByPlaceholderText("복습할 내용") as HTMLInputElement).value).toBe("다른 항목");
+  });
+
+  // [Edge] 닫히는 동안(대상이 null) 입력값을 비우지 않는다
+  it("[Edge] 편집 대상이 null이 되어도 입력값 상태는 유지되어 다음 대상에서 새 값으로 채워진다", () => {
+    const props = { categories, strategies, onEdit: vi.fn(), onDelete: vi.fn() };
+    const { rerender } = render(<EditTaskModal {...props} />);
+
+    storeState.editTaskTarget = null;
+    rerender(<EditTaskModal {...props} />);
+    storeState.editTaskTarget = { ...target, title: "다시 연 항목" };
+    rerender(<EditTaskModal {...props} />);
+
+    expect((screen.getByPlaceholderText("복습할 내용") as HTMLInputElement).value).toBe("다시 연 항목");
   });
 
   // [Happy] 값 수정 후 저장 → onEdit(taskId, data) + close
