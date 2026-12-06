@@ -48,6 +48,7 @@ export function TaskCard({
   taskId,
   categoryId,
   categoryName,
+  categoryColor,
   strategyId,
   strategyName,
   strategyType,
@@ -109,8 +110,13 @@ export function TaskCard({
         {/* 1줄: 메타 + 액션 */}
         <div className="flex items-center justify-between mb-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-medium truncate">{categoryName}</span>
-            <Badge variant="outline" className="text-xs shrink-0">
+            <span
+              className="min-w-0 truncate rounded-full border px-2.5 py-0.5 text-sm font-medium text-foreground"
+              style={{ backgroundColor: `#${categoryColor}40`, borderColor: `#${categoryColor}` }}
+            >
+              {categoryName}
+            </span>
+            <Badge variant="outline" className="sr-only text-xs shrink-0 sm:not-sr-only">
               {strategyName}
             </Badge>
             {mode === "overdue" && daysLate != null && (

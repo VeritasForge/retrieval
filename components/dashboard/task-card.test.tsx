@@ -237,6 +237,42 @@ describe("TaskCard", () => {
     expect(screen.queryByRole("button", { name: /계속/ })).toBeNull();
   });
 
+  // ───────────────────────── 카테고리 색 알약 ─────────────────────────
+  it("[Happy] 카테고리 이름이 카테고리 색 알약으로 표시된다 (배경 25%, 테두리 원색)", () => {
+    render(<TaskCard mode="today" {...baseProps} onComplete={vi.fn()} />);
+    const chip = screen.getByText("수학");
+    expect(chip.style.backgroundColor).toBe("rgba(255, 0, 0, 0.25)");
+    expect(chip.style.borderColor).toBe("rgb(255, 0, 0)");
+    expect(chip.className).toContain("rounded-full");
+    expect(chip.className).toContain("border");
+  });
+
+  it("[Edge] 어두운 색을 골라도 이름 글자색은 카테고리 색이 아니라 테마 기본색이다", () => {
+    render(<TaskCard mode="today" {...baseProps} categoryColor="1E3A8A" onComplete={vi.fn()} />);
+    const chip = screen.getByText("수학");
+    expect(chip.style.color).toBe("");
+    // 대문자 hex도 그대로 색이 입혀진다.
+    expect(chip.style.backgroundColor).toBe("rgba(30, 58, 138, 0.25)");
+    expect(chip.className).toContain("text-foreground");
+  });
+
+  it("[Edge] 긴 카테고리 이름은 알약 안에서 말줄임 처리된다", () => {
+    render(
+      <TaskCard mode="today" {...baseProps} categoryName={"가".repeat(60)} onComplete={vi.fn()} />,
+    );
+    expect(screen.getByText("가".repeat(60)).className).toContain("truncate");
+  });
+
+  it("[Edge] 복습 방식 표시는 좁은 화면에서 숨겨 카테고리 알약에 자리를 내준다", () => {
+    render(<TaskCard mode="today" {...baseProps} onComplete={vi.fn()} />);
+    const strategy = screen.getByText("에빙하우스");
+    // className 문자열 검사는 "overflow-hidden"에도 걸리므로 클래스 단위로 확인한다.
+    expect(strategy.classList.contains("sr-only")).toBe(true);
+    expect(strategy.classList.contains("sm:not-sr-only")).toBe(true);
+    // 화면에서만 숨기고 화면 낭독기에는 남긴다 (display:none 금지).
+    expect(strategy.classList.contains("hidden")).toBe(false);
+  });
+
   // ───────────────────────── [Error] ─────────────────────────
   it("[Error] today + onComplete prop 없음 → 복습 완료 클릭해도 에러 없이 no-op", () => {
     // onComplete가 없으면 handleComplete의 early return (if (!onComplete) return)
