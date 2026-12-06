@@ -14,12 +14,12 @@ vi.mock("@/lib/url-validate", () => ({
 
 // next/cache mocking — vitest 환경엔 incrementalCache 없음
 vi.mock("next/cache", () => ({
-  unstable_cache: <T extends (...args: any[]) => any>(fn: T) => fn,
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
 }));
 
 // fetch mocking
 const fetchMock = vi.fn();
-global.fetch = fetchMock as any;
+global.fetch = fetchMock as unknown as typeof fetch;
 
 import { GET } from "./route";
 import { getAuthUserId } from "@/lib/auth-utils";

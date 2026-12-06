@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import useSWR from "swr";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSummary } from "@/components/dashboard/dashboard-summary";
@@ -28,10 +29,10 @@ import { apiFetch } from "@/lib/api-client";
 import { FirstSessionCard } from "@/components/guest/first-session-card";
 
 type DashboardData = {
-  today: any[];
-  overdue: any[];
-  completed: any[];
-  upcoming: any[];
+  today: ComponentProps<typeof TodayReviews>["reviews"];
+  overdue: ComponentProps<typeof OverduePanel>["reviews"];
+  completed: ComponentProps<typeof CompletedReviews>["reviews"];
+  upcoming: ComponentProps<typeof UpcomingReviews>["reviews"];
 };
 
 type Category = { id: string; name: string; iconName: string; colorHex: string };
