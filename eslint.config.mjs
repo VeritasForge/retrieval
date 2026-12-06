@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "coverage/**",
     "next-env.d.ts",
+    // 작업용 저장소 복사본(.claude/worktrees)과 그 안의 빌드 결과물
+    ".claude/**",
   ]),
 ]);
 

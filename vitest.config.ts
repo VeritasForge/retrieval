@@ -8,7 +8,8 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.tsx"],
-    exclude: ["node_modules", ".next", "dist"],
+    // .claude: 작업용 저장소 복사본(.claude/worktrees)의 테스트가 함께 도는 것을 막는다.
+    exclude: ["node_modules", ".next", "dist", ".claude/**"],
     // Node 25부터 전역 localStorage가 기본으로 생기는데(저장 파일을 안 주면 값은 undefined),
     // Vitest는 전역에 이미 있는 이름은 jsdom 것으로 덮어쓰지 않아 jsdom 테스트의 localStorage가 undefined가 된다.
     // Node 내장 저장소를 꺼서 jsdom의 localStorage가 쓰이게 한다.
