@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -41,19 +41,23 @@ export function EditTaskModal({ categories, strategies, onEdit, onDelete }: Edit
   const { editTaskTarget, closeEditTaskModal } = useUiStore();
   const isGuest = useIsGuest();
   const hasLockedSm2 = isGuest && strategies.some((s) => s.type === "sm2");
-  const [categoryId, setCategoryId] = useState("");
-  const [strategyId, setStrategyId] = useState("");
-  const [studyDate, setStudyDate] = useState("");
-  const [title, setTitle] = useState("");
+  const [categoryId, setCategoryId] = useState(editTaskTarget?.categoryId ?? "");
+  const [strategyId, setStrategyId] = useState(editTaskTarget?.strategyId ?? "");
+  const [studyDate, setStudyDate] = useState(editTaskTarget?.studyDate ?? "");
+  const [title, setTitle] = useState(editTaskTarget?.title ?? "");
 
-  useEffect(() => {
+  // 편집 대상이 바뀌면 그리는 도중에 입력값을 맞춘다 (effect로 한 번 더 그리지 않는다).
+  // 대상이 null이 될 때(닫힘)는 값을 두어, 닫히는 동안 입력칸이 비지 않게 한다.
+  const [prevTarget, setPrevTarget] = useState(editTaskTarget);
+  if (editTaskTarget !== prevTarget) {
+    setPrevTarget(editTaskTarget);
     if (editTaskTarget) {
       setCategoryId(editTaskTarget.categoryId);
       setStrategyId(editTaskTarget.strategyId);
       setStudyDate(editTaskTarget.studyDate);
       setTitle(editTaskTarget.title);
     }
-  }, [editTaskTarget]);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
