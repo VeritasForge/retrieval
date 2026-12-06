@@ -238,11 +238,12 @@ describe("TaskCard", () => {
   });
 
   // ───────────────────────── 카테고리 색 알약 ─────────────────────────
-  it("[Happy] 카테고리 이름이 카테고리 색 알약으로 표시된다 (배경 25%, 테두리 원색)", () => {
+  it("[Happy] 카테고리 이름이 카테고리 색 알약으로 표시된다 (배경 25%, 테두리는 글자색을 25% 섞은 색)", () => {
     render(<TaskCard mode="today" {...baseProps} onComplete={vi.fn()} />);
     const chip = screen.getByText("수학");
     expect(chip.style.backgroundColor).toBe("rgba(255, 0, 0, 0.25)");
-    expect(chip.style.borderColor).toBe("rgb(255, 0, 0)");
+    // 카드 배경과 비슷한 색을 골라도 알약 윤곽이 보이도록 테두리에 글자색을 섞는다.
+    expect(chip.style.borderColor).toBe("color-mix(in srgb, rgb(255, 0, 0) 75%, currentcolor)");
     expect(chip.className).toContain("rounded-full");
     expect(chip.className).toContain("border");
   });

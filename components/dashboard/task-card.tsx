@@ -112,7 +112,11 @@ export function TaskCard({
           <div className="flex items-center gap-2 min-w-0">
             <span
               className="min-w-0 truncate rounded-full border px-2.5 py-0.5 text-sm font-medium text-foreground"
-              style={{ backgroundColor: `#${categoryColor}40`, borderColor: `#${categoryColor}` }}
+              style={{
+                backgroundColor: `#${categoryColor}40`,
+                // 카드 배경과 비슷한 색을 골라도 알약 윤곽이 보이도록 글자색을 25% 섞는다.
+                borderColor: `color-mix(in srgb, #${categoryColor} 75%, currentColor)`,
+              }}
             >
               {categoryName}
             </span>
