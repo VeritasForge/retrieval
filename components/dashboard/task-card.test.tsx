@@ -273,6 +273,15 @@ describe("TaskCard", () => {
     expect(strategy.classList.contains("hidden")).toBe(false);
   });
 
+  it("[Edge] 다시 시작 버튼은 좁은 화면에서 글자를 화면에서만 숨기고 버튼 이름은 유지한다", () => {
+    render(<TaskCard mode="overdue" {...baseProps} daysLate={1} onContinue={vi.fn()} onReset={vi.fn()} />);
+    const button = screen.getByRole("button", { name: /다시 시작/ });
+    const label = screen.getByText("다시 시작");
+    expect(button.contains(label)).toBe(true);
+    expect(label.classList.contains("sr-only")).toBe(true);
+    expect(label.classList.contains("sm:not-sr-only")).toBe(true);
+  });
+
   // ───────────────────────── [Error] ─────────────────────────
   it("[Error] today + onComplete prop 없음 → 복습 완료 클릭해도 에러 없이 no-op", () => {
     // onComplete가 없으면 handleComplete의 early return (if (!onComplete) return)

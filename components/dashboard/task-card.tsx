@@ -164,8 +164,8 @@ export function TaskCard({
             )}
             {mode === "overdue" && onReset && strategyType === "fixed" && (
               <Button size="sm" variant="outline" onClick={handleResetClick}>
-                <RotateCcw className="h-3 w-3 mr-1" />
-                다시 시작
+                <RotateCcw className="h-3 w-3 sm:mr-1" />
+                <span className="sr-only sm:not-sr-only">다시 시작</span>
               </Button>
             )}
           </div>
