@@ -208,8 +208,8 @@ describe("CategoriesPage", () => {
     expect(inputs[0].value).toBe("X");
     expect(inputs[1].value).toBe("star");
     expect(inputs).toHaveLength(2); // hex 글자 입력칸이 없어졌다
-    fireEvent.click(screen.getByRole("button", { name: "초록" }));
-    expect(screen.getByRole("button", { name: "초록" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "초록" }));
+    expect(screen.getByRole("radio", { name: "초록" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("[Happy] 견본을 고르고 저장 → 그 색으로 POST", async () => {
@@ -217,7 +217,7 @@ describe("CategoriesPage", () => {
     render(<CategoriesPage />);
     fireEvent.click(screen.getByRole("button", { name: /추가/ }));
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "새이름" } });
-    fireEvent.click(screen.getByRole("button", { name: "초록" }));
+    fireEvent.click(screen.getByRole("radio", { name: "초록" }));
     // 견본을 누른 것만으로는 요청이 나가지 않고 창도 닫히지 않는다.
     expect(global.fetch).not.toHaveBeenCalled();
     expect(screen.getByText("새 카테고리")).toBeTruthy();
@@ -276,9 +276,9 @@ describe("CategoriesPage", () => {
       .getAllByRole("button")
       .filter((b) => b.querySelector("svg") && b.textContent === "");
     fireEvent.click(pencils[1]); // c2(수학, FF0000)의 편집 버튼
-    fireEvent.click(screen.getByRole("button", { name: "초록" }));
+    fireEvent.click(screen.getByRole("radio", { name: "초록" }));
     expect(screen.getByTestId("custom-color").hasAttribute("data-selected")).toBe(false);
-    expect(screen.getByRole("button", { name: "초록" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("radio", { name: "초록" }).getAttribute("aria-checked")).toBe("true");
   });
 
   // [Boundary] data 미정의(기본값 []) → 목록 비어도 정상 렌더

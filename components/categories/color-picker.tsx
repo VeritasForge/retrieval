@@ -1,3 +1,4 @@
+import { useId, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 
 /** 카테고리 색 견본. 무지개 순서이며, 기본 카테고리 6개의 색이 모두 들어 있다. */
@@ -16,6 +17,13 @@ export const CATEGORY_COLORS: readonly { hex: string; name: string }[] = [
   { hex: "F43F5E", name: "장미" },
 ];
 
+const STEP_BY_KEY: Record<string, number | undefined> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
 type Props = {
   /** "#" 없는 6자리 hex. 대소문자 모두 받는다. */
   value: string;
@@ -24,22 +32,46 @@ type Props = {
 };
 
 export function CategoryColorPicker({ value, onChange }: Props) {
+  const customHintId = useId();
   const current = value.toUpperCase();
-  const isCustom = !CATEGORY_COLORS.some((c) => c.hex === current);
+  const selectedIndex = CATEGORY_COLORS.findIndex((c) => c.hex === current);
+  const isCustom = selectedIndex === -1;
+  // Tab은 견본 묶음에서 한 번만 멈춘다: 선택된 견본, 없으면 첫 견본.
+  const tabStopIndex = isCustom ? 0 : selectedIndex;
+
+  // 방향키로 견본 사이를 옮겨 가며 고른다(여러 개 중 하나 고르기의 표준 조작).
+  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>, index: number) {
+    const step = STEP_BY_KEY[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = (index + step + CATEGORY_COLORS.length) % CATEGORY_COLORS.length;
+    onChange(CATEGORY_COLORS[next].hex);
+    (e.currentTarget.children[next] as HTMLElement).focus();
+  }
 
   return (
     <div className="space-y-3">
-      <div className="grid w-fit grid-cols-6 gap-2">
-        {CATEGORY_COLORS.map((c) => (
+      <div
+        role="radiogroup"
+        aria-label="색상"
+        className="grid w-fit grid-cols-6 gap-2"
+        onKeyDown={(e) =>
+          handleKeyDown(e, Array.prototype.indexOf.call(e.currentTarget.children, e.target))
+        }
+      >
+        {CATEGORY_COLORS.map((c, i) => (
           <button
             key={c.hex}
             type="button"
+            role="radio"
             aria-label={c.name}
-            aria-pressed={c.hex === current}
+            aria-checked={i === selectedIndex}
+            tabIndex={i === tabStopIndex ? 0 : -1}
             onClick={() => onChange(c.hex)}
+            // 선택은 바깥 테두리(outline), 키보드 초점은 번짐(ring)으로 따로 보여 준다.
             className={cn(
-              "h-9 w-9 rounded-full outline-none ring-offset-2 ring-offset-background focus-visible:ring-3 focus-visible:ring-ring/50",
-              c.hex === current && "ring-2 ring-ring"
+              "h-9 w-9 rounded-full outline-offset-2 outline-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+              i === selectedIndex ? "outline-2" : "outline-none"
             )}
             style={{ backgroundColor: `#${c.hex}` }}
           />
@@ -50,8 +82,8 @@ export function CategoryColorPicker({ value, onChange }: Props) {
         data-testid="custom-color"
         data-selected={isCustom ? "" : undefined}
         className={cn(
-          "inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground focus-within:ring-3 focus-within:ring-ring/50",
-          isCustom && "border-solid border-ring text-foreground"
+          "inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+          isCustom && "border-solid border-foreground text-foreground"
         )}
       >
         <span
@@ -63,10 +95,16 @@ export function CategoryColorPicker({ value, onChange }: Props) {
         <input
           type="color"
           aria-label="다른 색 고르기"
+          aria-describedby={isCustom ? customHintId : undefined}
           className="sr-only"
           value={`#${current.toLowerCase()}`}
           onChange={(e) => onChange(e.target.value.slice(1).toUpperCase())}
         />
+        {isCustom && (
+          <span id={customHintId} className="sr-only">
+            현재 선택된 색
+          </span>
+        )}
       </label>
     </div>
   );
