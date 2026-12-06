@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { TaskCard } from "@/components/dashboard/task-card";
@@ -26,6 +26,13 @@ type HistoryItem = {
   strategy: { id: string; name: string; type: "fixed" | "sm2" };
 };
 
+async function fetchHistoryPage(dateFilter: string | null, page: number): Promise<HistoryItem[]> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (dateFilter) params.set("date", dateFilter);
+  const res = await apiFetch(`/api/history?${params.toString()}`);
+  return res.json();
+}
+
 function HistoryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -34,29 +41,29 @@ function HistoryContent() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
 
-  const fetchHistory = useCallback(
-    async (p: number) => {
-      const params = new URLSearchParams({ page: String(p) });
-      if (dateFilter) params.set("date", dateFilter);
-      const res = await apiFetch(`/api/history?${params.toString()}`);
-      const data = await res.json();
-      if (data.length < 20) setHasMore(false);
-      setItems((prev) => (p === 1 ? data : [...prev, ...data]));
-    },
-    [dateFilter]
-  );
-
-  useEffect(() => {
+  // 날짜 필터가 바뀌면 그리는 도중에 목록·쪽수를 초기화한다 (effect로 한 번 더 그리지 않는다).
+  const [prevDateFilter, setPrevDateFilter] = useState(dateFilter);
+  if (dateFilter !== prevDateFilter) {
+    setPrevDateFilter(dateFilter);
     setItems([]);
     setPage(1);
     setHasMore(true);
-    fetchHistory(1);
-  }, [fetchHistory]);
+  }
+
+  useEffect(() => {
+    fetchHistoryPage(dateFilter, 1).then((data) => {
+      setHasMore(data.length >= 20);
+      setItems(data);
+    });
+  }, [dateFilter]);
 
   function loadMore() {
     const nextPage = page + 1;
     setPage(nextPage);
-    fetchHistory(nextPage);
+    fetchHistoryPage(dateFilter, nextPage).then((data) => {
+      setHasMore(data.length >= 20);
+      setItems((prev) => [...prev, ...data]);
+    });
   }
 
   function clearFilter() {

@@ -89,6 +89,26 @@ describe("HistoryPage", () => {
     expect(screen.getByText("복습 기록")).toBeTruthy();
   });
 
+  // [Happy] 보는 중에 date 필터가 바뀌면 이전 목록을 비우고 새 필터로 다시 불러온다
+  it("[Happy] date 필터가 바뀌면 이전 목록을 비우고 새 필터로 1쪽부터 다시 불러온다", async () => {
+    mockFetchOnce([makeItem("1", "2026-05-15T10:00:00Z", "필터 전 항목")]);
+    const { rerender } = render(<HistoryPage />);
+    await waitFor(() => {
+      expect(screen.getByText("필터 전 항목")).toBeTruthy();
+    });
+
+    searchParamsGet.mockReturnValue("2026-05-10");
+    mockFetchOnce([makeItem("2", "2026-05-10T10:00:00Z", "필터 후 항목")]);
+    rerender(<HistoryPage />);
+
+    // 새 응답이 오기 전에 이전 목록은 이미 비워져 있다.
+    expect(screen.queryByText("필터 전 항목")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByText("필터 후 항목")).toBeTruthy();
+    });
+    expect(global.fetch).toHaveBeenLastCalledWith("/api/history?page=1&date=2026-05-10");
+  });
+
   // [Happy] date 필터 있음 → 필터 칩 + "전체 보기" → clearFilter로 router.push("/history")
   it("[Happy] date 필터 → 필터 칩 + 전체 보기 클릭 시 push", async () => {
     searchParamsGet.mockReturnValue("2026-05-10");
