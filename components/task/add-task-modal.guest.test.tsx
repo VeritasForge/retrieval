@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createContext, useContext, type ReactNode } from "react";
-import { render, screen } from "@/test/render";
+import { render, screen, fireEvent } from "@/test/render";
 
 const { storeState, guestState } = vi.hoisted(() => ({
-  storeState: { addTaskModalOpen: true, closeAddTaskModal: vi.fn() },
+  storeState: {
+    addTaskModalOpen: true,
+    closeAddTaskModal: vi.fn(),
+    lastCategoryId: null as string | null,
+    lastStrategyId: null as string | null,
+    rememberTaskChoice: vi.fn(),
+  },
   guestState: { isGuest: true },
 }));
 vi.mock("@/stores/ui-store", () => ({ useUiStore: () => storeState }));
@@ -44,6 +50,9 @@ const strategies = [
 describe("AddTaskModal 게스트", () => {
   beforeEach(() => {
     guestState.isGuest = true;
+    storeState.lastCategoryId = null;
+    storeState.lastStrategyId = null;
+    storeState.rememberTaskChoice.mockClear();
   });
 
   it("과제 추가·수정 창: 게스트이면 SM-2 항목이 비활성이고 가입 안내 링크(/join)가 보인다", () => {
@@ -63,5 +72,24 @@ describe("AddTaskModal 게스트", () => {
   it("과제 추가·수정 창: 게스트라도 SM-2 전략이 없으면 안내 링크를 숨긴다", () => {
     render(<AddTaskModal categories={categories} strategies={[strategies[0]]} onAdd={vi.fn()} />);
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("게스트이면 기억한 전략이 SM-2여도 기본 전략으로 제출된다", () => {
+    storeState.lastStrategyId = "s2";
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ strategyId: "s1" }));
+  });
+
+  it("로그인 사용자는 기억한 SM-2 전략이 그대로 제출된다", () => {
+    guestState.isGuest = false;
+    storeState.lastStrategyId = "s2";
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ strategyId: "s2" }));
   });
 });

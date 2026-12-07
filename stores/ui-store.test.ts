@@ -120,3 +120,40 @@ describe("useUiStore", () => {
   // 에러 경로가 존재하지 않는다. persist 직렬화도 실패 시 zustand가 내부에서
   // 흡수하므로 store 액션 레벨에서 잡는 예외 타입이 없다.
 });
+
+describe("useUiStore 직전 선택 기억", () => {
+  beforeEach(() => {
+    memStore.clear();
+    useUiStore.setState({ lastCategoryId: null, lastStrategyId: null });
+  });
+
+  // beforeEach가 null로 되돌리므로, import 시점에 잡아 둔 초기 상태로 확인한다.
+  it("초기값은 둘 다 null", () => {
+    expect(initialState.lastCategoryId).toBeNull();
+    expect(initialState.lastStrategyId).toBeNull();
+  });
+
+  it("rememberTaskChoice는 카테고리와 전략을 함께 기록하고 브라우저 저장소에 남긴다", () => {
+    useUiStore.getState().rememberTaskChoice("c2", "s2");
+    expect(useUiStore.getState().lastCategoryId).toBe("c2");
+    expect(useUiStore.getState().lastStrategyId).toBe("s2");
+    const persisted = JSON.parse(memStore.get("retrieval-ui")!);
+    expect(persisted.state.lastCategoryId).toBe("c2");
+    expect(persisted.state.lastStrategyId).toBe("s2");
+    expect(persisted.state).not.toHaveProperty("addTaskModalOpen");
+  });
+
+  it("새 항목이 없는 예전 저장 데이터를 읽으면 기억값은 null이고 접힘 상태는 복원된다", async () => {
+    memStore.set(
+      "retrieval-ui",
+      JSON.stringify({
+        state: { collapsedSections: { today: true, completed: false, upcoming: false, overdue: false } },
+        version: 0,
+      })
+    );
+    await useUiStore.persist.rehydrate();
+    expect(useUiStore.getState().lastCategoryId).toBeNull();
+    expect(useUiStore.getState().lastStrategyId).toBeNull();
+    expect(useUiStore.getState().collapsedSections.today).toBe(true);
+  });
+});

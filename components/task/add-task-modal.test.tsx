@@ -5,7 +5,13 @@ import { render, screen, fireEvent } from "@/test/render";
 
 // ui-store mock — addTaskModalOpen + closeAddTaskModal spy
 const { storeState } = vi.hoisted(() => ({
-  storeState: { addTaskModalOpen: true, closeAddTaskModal: vi.fn() },
+  storeState: {
+    addTaskModalOpen: true,
+    closeAddTaskModal: vi.fn(),
+    lastCategoryId: null as string | null,
+    lastStrategyId: null as string | null,
+    rememberTaskChoice: vi.fn(),
+  },
 }));
 vi.mock("@/stores/ui-store", () => ({
   useUiStore: () => storeState,
@@ -92,6 +98,9 @@ describe("AddTaskModal", () => {
   beforeEach(() => {
     storeState.addTaskModalOpen = true;
     storeState.closeAddTaskModal.mockClear();
+    storeState.lastCategoryId = null;
+    storeState.lastStrategyId = null;
+    storeState.rememberTaskChoice.mockClear();
   });
 
   // [Happy] open=true → 다이얼로그 + 폼 필드 렌더 + 기본 카테고리/전략 표시
@@ -242,5 +251,58 @@ describe("AddTaskModal", () => {
     storeState.addTaskModalOpen = false;
     rerender(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
     expect(screen.queryByText("새 학습 추가")).toBeNull();
+  });
+
+  it("기억한 카테고리·전략이 있으면 미리 선택돼 그대로 제출된다", () => {
+    storeState.lastCategoryId = "c2";
+    storeState.lastStrategyId = "s2";
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "c2", strategyId: "s2" }));
+  });
+
+  it("추가하면 그때의 카테고리·전략을 기억한다", () => {
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={vi.fn()} />);
+    fireEvent.click(screen.getByRole("option", { name: "수학" }));
+    fireEvent.click(screen.getByRole("option", { name: "SM-2" }));
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(storeState.rememberTaskChoice).toHaveBeenCalledWith("c2", "s2");
+  });
+
+  it("기억한 값이 목록에 없으면 기본값을 쓴다", () => {
+    storeState.lastCategoryId = "deleted-c";
+    storeState.lastStrategyId = "deleted-s";
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "c1", strategyId: "s1" }));
+  });
+
+  it("취소로 닫으면 기억하지 않고 창 안의 선택도 버린다", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.click(screen.getByRole("option", { name: "수학" }));
+    fireEvent.click(screen.getByRole("option", { name: "SM-2" }));
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(storeState.rememberTaskChoice).not.toHaveBeenCalled();
+    // 저장소 대역은 창을 닫지 않으므로 같은 화면에서 이어서 제출해 초기화 여부를 본다
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "c1", strategyId: "s1" }));
+  });
+
+  it("Escape로 닫아도 창 안의 선택을 버린다", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.click(screen.getByRole("option", { name: "수학" }));
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    expect(storeState.rememberTaskChoice).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "c1" }));
   });
 });

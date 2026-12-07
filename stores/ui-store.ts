@@ -22,6 +22,9 @@ type UiStore = {
   closeEditTaskModal: () => void;
   collapsedSections: Record<SectionKey, boolean>;
   toggleSection: (key: SectionKey) => void;
+  lastCategoryId: string | null;
+  lastStrategyId: string | null;
+  rememberTaskChoice: (categoryId: string, strategyId: string) => void;
 };
 
 export const useUiStore = create<UiStore>()(
@@ -43,10 +46,18 @@ export const useUiStore = create<UiStore>()(
             [key]: !state.collapsedSections[key],
           },
         })),
+      lastCategoryId: null,
+      lastStrategyId: null,
+      rememberTaskChoice: (categoryId, strategyId) =>
+        set({ lastCategoryId: categoryId, lastStrategyId: strategyId }),
     }),
     {
       name: "retrieval-ui",
-      partialize: (state) => ({ collapsedSections: state.collapsedSections }),
+      partialize: (state) => ({
+        collapsedSections: state.collapsedSections,
+        lastCategoryId: state.lastCategoryId,
+        lastStrategyId: state.lastStrategyId,
+      }),
     }
   )
 );

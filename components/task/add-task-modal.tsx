@@ -37,7 +37,8 @@ type AddTaskModalProps = {
 };
 
 export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProps) {
-  const { addTaskModalOpen, closeAddTaskModal } = useUiStore();
+  const { addTaskModalOpen, closeAddTaskModal, lastCategoryId, lastStrategyId, rememberTaskChoice } =
+    useUiStore();
   const isGuest = useIsGuest();
   const hasLockedSm2 = isGuest && strategies.some((s) => s.type === "sm2");
 
@@ -55,23 +56,38 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
   const [studyDate, setStudyDate] = useState(today());
   const [title, setTitle] = useState("");
 
-  const effectiveCategoryId = categoryId || defaultCategoryId;
-  const effectiveStrategyId = strategyId || defaultStrategyId;
+  // 비회원은 SM-2를 고를 수 없다. 선택 항목의 비활성 표시와 기억값 판정이 같은 기준을 쓴다.
+  const isLocked = (s: Strategy) => isGuest && s.type === "sm2";
+
+  // 직전에 추가한 값은 지금 목록에 있고 고를 수 있을 때만 쓴다 (삭제됐거나 계정이 바뀐 경우 제외).
+  const rememberedCategoryId = categories.some((c) => c.id === lastCategoryId) ? lastCategoryId : null;
+  const rememberedStrategyId = strategies.some((s) => s.id === lastStrategyId && !isLocked(s))
+    ? lastStrategyId
+    : null;
+
+  const effectiveCategoryId = categoryId || rememberedCategoryId || defaultCategoryId;
+  const effectiveStrategyId = strategyId || rememberedStrategyId || defaultStrategyId;
+
+  // 닫을 때 창 안의 선택을 비워, 다음에 열면 직전에 추가한 값이 나오게 한다.
+  function handleClose() {
+    closeAddTaskModal();
+    setCategoryId("");
+    setStrategyId("");
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!effectiveCategoryId || !effectiveStrategyId || !title.trim()) return;
 
     onAdd({ categoryId: effectiveCategoryId, strategyId: effectiveStrategyId, studyDate, title: title.trim() });
-    closeAddTaskModal();
-    setCategoryId("");
-    setStrategyId("");
+    rememberTaskChoice(effectiveCategoryId, effectiveStrategyId);
+    handleClose();
     setStudyDate(today());
     setTitle("");
   }
 
   return (
-    <Dialog open={addTaskModalOpen} onOpenChange={(open) => !open && closeAddTaskModal()}>
+    <Dialog open={addTaskModalOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>새 학습 추가</DialogTitle>
@@ -121,7 +137,7 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
               </SelectTrigger>
               <SelectContent>
                 {strategies.map((s) => (
-                  <SelectItem key={s.id} value={s.id} disabled={isGuest && s.type === "sm2"}>
+                  <SelectItem key={s.id} value={s.id} disabled={isLocked(s)}>
                     {s.name}
                   </SelectItem>
                 ))}
@@ -147,7 +163,7 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={closeAddTaskModal}>
+            <Button type="button" variant="outline" onClick={handleClose}>
               취소
             </Button>
             <Button type="submit">추가하기</Button>
