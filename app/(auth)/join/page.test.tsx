@@ -74,6 +74,11 @@ describe("JoinPage", () => {
     }
   });
 
+  it("폭을 꽉 채우는 로그인 링크는 w-full을 달아 마우스를 올려도 커지지 않는다", () => {
+    render(<JoinPage />);
+    expect(screen.getByRole("link", { name: "로그인" }).className.split(/\s+/)).toContain("w-full");
+  });
+
   it("로그인(/login)과 가입(/signup) 링크가 있다", () => {
     peekSpy.mockReturnValue(null);
     render(<JoinPage />);

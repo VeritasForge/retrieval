@@ -28,7 +28,7 @@ export default function JoinPage() {
             <div className="flex flex-col gap-2">
               {/* Link 대신 일반 <a>로 전체 페이지 이동한다. 클라이언트 라우터 캐시의 게스트 레이아웃,
                   api-client의 guestMode, SWR 캐시를 한 번에 비워 로그인 뒤 게스트 모드가 남지 않게 한다. */}
-              <a href="/login" className={buttonVariants()}>
+              <a href="/login" className={buttonVariants({ className: "w-full" })}>
                 로그인
               </a>
               <a href="/signup" className={buttonVariants({ variant: "outline" })}>

@@ -160,5 +160,18 @@ describe("ContributionGraph", () => {
     expect(legendFirst.className).toContain("bg-foreground/10");
   });
 
+  it("눌러도 아무 일이 없는 0건 칸은 화살표 커서, 기록이 있는 칸은 손가락 커서다", () => {
+    render(
+      <ContributionGraph data={data} availableYears={[2026]} todayISO={todayISO} />
+    );
+    const emptyTile = screen.getByLabelText("2026-05-11: 0건");
+    expect(emptyTile.className).toContain("cursor-default");
+    expect(emptyTile.className).not.toContain("cursor-pointer");
+
+    const filledTile = screen.getByLabelText("2026-05-10: 5건");
+    expect(filledTile.className).toContain("cursor-pointer");
+    expect(filledTile.className).not.toContain("cursor-default");
+  });
+
   // 외부 호출은 router.push 뿐 (위에서 검증). [Error] 별도 자연 부재.
 });

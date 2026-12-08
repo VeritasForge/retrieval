@@ -150,7 +150,7 @@ export function ContributionGraph({
                       className={cn(
                         "h-3 w-3 rounded-sm transition-opacity",
                         INTENSITY_CLASSES[level],
-                        cell.count > 0 && "cursor-pointer hover:opacity-70"
+                        cell.count > 0 ? "cursor-pointer hover:opacity-70" : "cursor-default"
                       )}
                       onMouseEnter={(e) => handleTileEnter(e, cell)}
                       onMouseLeave={() => setHover(null)}
