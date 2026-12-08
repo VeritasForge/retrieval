@@ -24,6 +24,7 @@ export function DailyReviewsChart({ data }: { data: DailyCountItem[] }) {
         <BaseBarChart
           data={formatted}
           orientation="horizontal"
+          valueLabel="복습수"
           tooltipFormatter={(v) => `${v}건`}
         />
       </CardContent>

@@ -15,7 +15,7 @@ vi.mock("./base-bar-chart", () => ({
     const colorAccessor = props.colorAccessor as ((i: unknown) => string) | undefined;
     const tooltipFormatter = props.tooltipFormatter as ((v: number) => string) | undefined;
     return (
-      <div data-testid="chart">
+      <div data-testid="chart" data-value-label={String(props.valueLabel ?? "")}>
         {data.map((d, i) => (
           <div key={i} data-testid="row" data-color={colorAccessor?.(d)}>
             {d.label}:{tooltipFormatter ? tooltipFormatter(d.value) : d.value}
@@ -40,6 +40,8 @@ describe("CategoryPerformance", () => {
       />
     );
     expect(screen.getByText("카테고리별 성과")).toBeTruthy();
+    // 툴팁에 표시되는 값 이름
+    expect(screen.getByTestId("chart").getAttribute("data-value-label")).toBe("완료율");
     const rows = screen.getAllByTestId("row");
     // 2/4 → 50%, 9/10 → 90%
     expect(rows[0].textContent).toBe("수학:50%");

@@ -62,8 +62,8 @@ vi.mock("recharts", () => ({
       </div>
     );
   },
-  Bar: ({ children, dataKey }: { children: ReactNode; dataKey: string }) => (
-    <div data-testid="bar" data-key={dataKey}>
+  Bar: ({ children, dataKey, name }: { children: ReactNode; dataKey: string; name?: string }) => (
+    <div data-testid="bar" data-key={dataKey} data-name={name ?? ""}>
       {children}
     </div>
   ),
@@ -157,6 +157,13 @@ describe("BaseBarChart", () => {
   it("[Boundary] tooltipFormatter 없으면 raw value 반환", () => {
     render(<BaseBarChart data={data} />);
     expect(screen.getByTestId("tooltip").textContent).toBe("42");
+  });
+
+  // [Happy] valueLabel → Bar name으로 전달. 이름이 없으면 recharts가 툴팁에
+  // 데이터 필드명("value")을 그대로 보여 준다.
+  it("[Happy] valueLabel 지정 시 Bar name으로 전달 (툴팁에 표시되는 값 이름)", () => {
+    render(<BaseBarChart data={data} valueLabel="복습수" />);
+    expect(screen.getByTestId("bar").getAttribute("data-name")).toBe("복습수");
   });
 
   // [Boundary] colorAccessor 미지정 → Cell 미렌더 (falsy 분기)

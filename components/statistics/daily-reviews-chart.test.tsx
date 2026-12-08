@@ -9,7 +9,7 @@ vi.mock("./base-bar-chart", () => ({
     const data = props.data as Array<{ label: string; value: number; date: string }>;
     const tooltipFormatter = props.tooltipFormatter as ((v: number) => string) | undefined;
     return (
-      <div data-testid="chart">
+      <div data-testid="chart" data-value-label={String(props.valueLabel ?? "")}>
         {data.map((d, i) => (
           <div key={i} data-testid="row" data-date={d.date} data-label={d.label}>
             {tooltipFormatter ? tooltipFormatter(d.value) : d.value}
@@ -34,6 +34,8 @@ describe("DailyReviewsChart", () => {
       />
     );
     expect(screen.getByText("일별 복습수")).toBeTruthy();
+    // 툴팁에 표시되는 값 이름
+    expect(screen.getByTestId("chart").getAttribute("data-value-label")).toBe("복습수");
     const rows = screen.getAllByTestId("row");
     expect(rows).toHaveLength(2);
     // tooltipFormatter(count) → "N건"

@@ -27,6 +27,7 @@ export function CategoryPerformance({ data }: { data: CatPerf[] }) {
           data={formatted}
           orientation="vertical"
           domain={[0, 100]}
+          valueLabel="완료율"
           colorAccessor={(item) => `#${item.colorHex}`}
           tooltipFormatter={(v) => `${v}%`}
         />

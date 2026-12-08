@@ -23,6 +23,8 @@ export type BaseBarChartProps<T extends BarChartItem> = {
   colorAccessor?: (item: T) => string;
   tooltipFormatter?: (value: number, item: T) => string;
   valueAxisAllowDecimals?: boolean;
+  /** 툴팁에서 값 앞에 표시되는 이름 (예: "복습수"). 없으면 필드명 "value"가 그대로 보인다. */
+  valueLabel?: string;
 };
 
 const DEFAULT_FILL = "var(--chart-1)";
@@ -35,6 +37,7 @@ export function BaseBarChart<T extends BarChartItem>({
   colorAccessor,
   tooltipFormatter,
   valueAxisAllowDecimals = false,
+  valueLabel,
 }: BaseBarChartProps<T>) {
   const isVertical = orientation === "vertical";
 
@@ -87,6 +90,7 @@ export function BaseBarChart<T extends BarChartItem>({
         />
         <Bar
           dataKey="value"
+          name={valueLabel}
           radius={isVertical ? [0, 4, 4, 0] : [4, 4, 0, 0]}
           fill={DEFAULT_FILL}
         >
