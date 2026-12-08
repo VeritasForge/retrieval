@@ -197,7 +197,7 @@ export default function DashboardPage() {
           큰 화면에서 버튼이 화면 오른쪽 끝에 떨어지지 않게 한다. */}
       <button
         onClick={openAddTaskModal}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-all hover:bg-primary/90 hover:shadow-lg md:sticky md:right-auto md:ml-auto md:mt-6"
+        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-all hover:bg-primary-hover hover:scale-105 hover:shadow-lg md:sticky md:right-auto md:ml-auto md:mt-6"
         aria-label="새 작업 추가"
       >
         <Plus className="h-6 w-6" />

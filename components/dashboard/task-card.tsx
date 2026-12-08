@@ -135,13 +135,13 @@ export function TaskCard({
           <div className="flex gap-1 shrink-0">
             {!isReadonly && (
               <>
-                <Button size="sm" variant="ghost" onClick={handleEdit} aria-label="편집">
+                <Button size="sm" variant="ghost" className="hover:scale-105" onClick={handleEdit} aria-label="편집">
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-destructive hover:text-destructive"
+                  className="text-destructive hover:text-destructive hover:scale-105"
                   onClick={() => onDelete(taskId)}
                   aria-label="삭제"
                 >
