@@ -29,10 +29,20 @@ vi.mock("recharts", () => ({
     </div>
   ),
   XAxis: (props: Record<string, unknown>) => (
-    <div data-testid="xaxis" data-key={String(props.dataKey ?? "")} data-type={String(props.type ?? "")} />
+    <div
+      data-testid="xaxis"
+      data-key={String(props.dataKey ?? "")}
+      data-type={String(props.type ?? "")}
+      data-domain={JSON.stringify(props.domain ?? null)}
+    />
   ),
   YAxis: (props: Record<string, unknown>) => (
-    <div data-testid="yaxis" data-key={String(props.dataKey ?? "")} data-type={String(props.type ?? "")} />
+    <div
+      data-testid="yaxis"
+      data-key={String(props.dataKey ?? "")}
+      data-type={String(props.type ?? "")}
+      data-domain={JSON.stringify(props.domain ?? null)}
+    />
   ),
   Tooltip: (props: {
     formatter: (v: unknown, n: unknown, p: { payload: unknown }) => unknown;
@@ -87,12 +97,27 @@ describe("BaseBarChart", () => {
     expect(yaxis.getAttribute("data-type")).toBe("category");
   });
 
-  // [Boundary] vertical + domain 미지정 → XAxis domain ?? ["auto","auto"] fallback 분기
-  it("[Boundary] vertical orientation + domain 없음 → auto fallback (분기 커버)", () => {
+  // [Boundary] vertical + domain 미지정 → 값 축(XAxis)이 0부터 시작, 최댓값만 자동
+  it("[Boundary] vertical orientation + domain 없음 → 값 축이 0부터 시작", () => {
     render(<BaseBarChart data={data} orientation="vertical" />);
     expect(screen.getByTestId("barchart").getAttribute("data-layout")).toBe("vertical");
     // XAxis는 number type (vertical 분기)
-    expect(screen.getByTestId("xaxis").getAttribute("data-type")).toBe("number");
+    const xaxis = screen.getByTestId("xaxis");
+    expect(xaxis.getAttribute("data-type")).toBe("number");
+    expect(xaxis.getAttribute("data-domain")).toBe('[0,"auto"]');
+  });
+
+  // [Boundary] horizontal + domain 미지정 → 값 축(YAxis)이 0부터 시작.
+  // 최솟값을 자동으로 두면 축이 1이나 2에서 시작해 값이 최솟값인 막대가 보이지 않는다.
+  it("[Boundary] horizontal orientation + domain 없음 → 값 축이 0부터 시작", () => {
+    render(<BaseBarChart data={data} />);
+    expect(screen.getByTestId("yaxis").getAttribute("data-domain")).toBe('[0,"auto"]');
+  });
+
+  // [Happy] domain 지정 시 값 축에 그대로 전달
+  it("[Happy] domain 지정 시 값 축에 그대로 전달", () => {
+    render(<BaseBarChart data={data} orientation="vertical" domain={[0, 100]} />);
+    expect(screen.getByTestId("xaxis").getAttribute("data-domain")).toBe("[0,100]");
   });
 
   // [Happy] colorAccessor → Cell fill 매핑 (데이터 수만큼 Cell 생성)

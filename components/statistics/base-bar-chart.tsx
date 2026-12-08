@@ -45,7 +45,7 @@ export function BaseBarChart<T extends BarChartItem>({
           <>
             <XAxis
               type="number"
-              domain={domain ?? ["auto", "auto"]}
+              domain={domain ?? [0, "auto"]}
               tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
               allowDecimals={valueAxisAllowDecimals}
             />
@@ -63,7 +63,7 @@ export function BaseBarChart<T extends BarChartItem>({
               tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
             />
             <YAxis
-              domain={domain ?? ["auto", "auto"]}
+              domain={domain ?? [0, "auto"]}
               tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
               allowDecimals={valueAxisAllowDecimals}
             />
