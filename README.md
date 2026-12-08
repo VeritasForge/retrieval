@@ -103,7 +103,7 @@ npm run dev
 | `npm run db:generate` | 스키마 변경사항으로 마이그레이션 파일 생성 |
 | `npm run db:check-drift` | 스키마와 마이그레이션 파일의 불일치(drift) 검사 |
 | `npm run db:studio` | Drizzle Studio(DB GUI) 실행 |
-| `npm run deploy` | Vercel 프로덕션 배포 |
+| `npm run deploy` | Vercel 프로덕션 수동 배포 (기본은 `main` 푸시 시 자동 배포) |
 | `npm run deploy:migrate` | 프로덕션 DB(Neon)에 마이그레이션 적용 |
 | `npm run deploy:env-ls` | Vercel 프로덕션 환경변수 목록 확인 |
 | `npm run admin` | 계정 관리 CLI 실행 (아래 참고) |
@@ -125,14 +125,15 @@ npm run admin -- reset-password <email>  # 대화형 비밀번호 재설정 (재
 
 ## 배포
 
-Vercel(Hobby, CLI 수동 배포) + Neon(무료, Vercel Marketplace 연동)에 배포되어 있습니다.
+Vercel(Hobby, `main` 푸시 시 자동 배포) + Neon(무료, Vercel Marketplace 연동)에 배포되어 있습니다.
 
 - **프로덕션 URL**: https://retrieval-sigma.vercel.app
 - **필수 Production 환경변수**: `DATABASE_URL`(Neon 연동 시 자동 등록), `AUTH_SECRET`, `OTP_PEPPER`, `OTP_PEPPER_VERSION`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `AUTH_KAKAO_ID`, `AUTH_KAKAO_SECRET`, `APP_HOSTS`
   - ⚠️ `APP_HOSTS`(배포 도메인 목록, 예: `retrieval-sigma.vercel.app`)를 빠뜨리면 `lib/utils.ts`의 same-origin 검사(`assertSameOriginJsonRequest`)가 실패해 회원가입 API가 403을 반환합니다.
   - `AUTH_SECRET`·`OTP_PEPPER`는 로컬 개발용과 별도의 값을 사용해야 합니다.
-- **배포 순서**: 반드시 `npm run deploy:migrate`를 **먼저** 실행한 뒤 `npm run deploy`로 코드를 배포합니다. 카카오 로그인 코드는 `user_identities` 테이블(마이그레이션 `0002`)을 조회하므로, 마이그레이션 전에 배포하면 카카오 로그인이 테이블 없음 오류로 실패합니다.
-- **배포**: `npm run deploy`
+- **배포 순서**: DB 구조 변경이 있으면 반드시 `npm run deploy:migrate`를 **먼저** 실행한 뒤 코드를 배포합니다. `main`에 푸시하는 순간 코드가 배포되므로, 마이그레이션은 푸시 **전에** 적용해야 합니다. 카카오 로그인 코드는 `user_identities` 테이블(마이그레이션 `0002`)을 조회하므로, 마이그레이션 전에 배포하면 카카오 로그인이 테이블 없음 오류로 실패합니다.
+- **배포(자동)**: `main`에 푸시하면 Vercel이 운영에 배포합니다. Vercel 프로젝트가 이 GitHub 저장소에 연결되어 있기 때문이며, 다른 브랜치를 푸시하면 미리보기 배포가 만들어집니다. 연결 상태는 `vercel project inspect retrieval`의 Git 항목으로 확인하고, `vercel git disconnect`로 끊을 수 있습니다.
+- **배포(수동)**: `npm run deploy` — 푸시 없이 로컬 상태를 바로 운영에 올릴 때 씁니다.
 - **마이그레이션**: `npm run deploy:migrate`
 - **TODO**: 현재 개인 Gmail 계정(`GMAIL_USER`)으로 발송하므로 하루 발송 한도가 있음. 가입자가 늘어 한도를 넘기면 커스텀 도메인 기반 발송 서비스로 옮겨야 함.
 
