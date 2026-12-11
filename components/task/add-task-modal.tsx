@@ -53,7 +53,8 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
 
   const [categoryId, setCategoryId] = useState("");
   const [strategyId, setStrategyId] = useState("");
-  const [studyDate, setStudyDate] = useState(today());
+  // null = 날짜를 직접 고르지 않음. 오늘 날짜를 state에 담아 두면 화면을 연 채 자정을 넘겼을 때 어제가 전송된다.
+  const [studyDate, setStudyDate] = useState<string | null>(null);
   const [title, setTitle] = useState("");
 
   // 비회원은 SM-2를 고를 수 없다. 선택 항목의 비활성 표시와 기억값 판정이 같은 기준을 쓴다.
@@ -67,22 +68,28 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
 
   const effectiveCategoryId = categoryId || rememberedCategoryId || defaultCategoryId;
   const effectiveStrategyId = strategyId || rememberedStrategyId || defaultStrategyId;
+  const effectiveStudyDate = studyDate ?? today();
 
   // 닫을 때 창 안의 선택을 비워, 다음에 열면 직전에 추가한 값이 나오게 한다.
   function handleClose() {
     closeAddTaskModal();
     setCategoryId("");
     setStrategyId("");
+    setStudyDate(null);
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!effectiveCategoryId || !effectiveStrategyId || !title.trim()) return;
 
-    onAdd({ categoryId: effectiveCategoryId, strategyId: effectiveStrategyId, studyDate, title: title.trim() });
+    onAdd({
+      categoryId: effectiveCategoryId,
+      strategyId: effectiveStrategyId,
+      studyDate: effectiveStudyDate,
+      title: title.trim(),
+    });
     rememberTaskChoice(effectiveCategoryId, effectiveStrategyId);
     handleClose();
-    setStudyDate(today());
     setTitle("");
   }
 
@@ -157,7 +164,7 @@ export function AddTaskModal({ categories, strategies, onAdd }: AddTaskModalProp
             <Label>공부한 날</Label>
             <Input
               type="date"
-              value={studyDate}
+              value={effectiveStudyDate}
               onChange={(e) => setStudyDate(e.target.value)}
             />
           </div>

@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { render, screen, fireEvent } from "@/test/render";
 
 // ui-store mock — addTaskModalOpen + closeAddTaskModal spy
-const { storeState } = vi.hoisted(() => ({
+const { storeState, clock } = vi.hoisted(() => ({
   storeState: {
     addTaskModalOpen: true,
     closeAddTaskModal: vi.fn(),
@@ -12,6 +12,8 @@ const { storeState } = vi.hoisted(() => ({
     lastStrategyId: null as string | null,
     rememberTaskChoice: vi.fn(),
   },
+  // 테스트 도중 날짜가 넘어가는 상황을 만들 수 있게 값으로 둔다
+  clock: { today: "2026-05-15" },
 }));
 vi.mock("@/stores/ui-store", () => ({
   useUiStore: () => storeState,
@@ -20,7 +22,7 @@ vi.mock("@/stores/ui-store", () => ({
 // today()만 결정론화 — cn 등 나머지 export는 원본 유지 (UI 컴포넌트가 cn 사용)
 vi.mock("@/lib/utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/utils")>();
-  return { ...actual, today: () => "2026-05-15" };
+  return { ...actual, today: () => clock.today };
 });
 
 // @/components/ui/select mock (base-ui Select은 jsdom에서 pointer/layout 제스처가
@@ -96,6 +98,7 @@ const strategies = [
 
 describe("AddTaskModal", () => {
   beforeEach(() => {
+    clock.today = "2026-05-15";
     storeState.addTaskModalOpen = true;
     storeState.closeAddTaskModal.mockClear();
     storeState.lastCategoryId = null;
@@ -304,5 +307,52 @@ describe("AddTaskModal", () => {
     fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
     fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "c1" }));
+  });
+
+  // 화면을 새로고침 없이 열어 둔 채 다음 날 추가하면, 공부한 날이 어제로 전송돼
+  // 첫 복습이 추가한 당일로 잡혔다 (운영에서 발생).
+  it("화면을 연 채 날짜가 바뀐 뒤 추가하면 공부한 날은 바뀐 오늘이다", () => {
+    storeState.addTaskModalOpen = false;
+    const onAdd = vi.fn();
+    const { rerender } = render(
+      <AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />
+    );
+
+    clock.today = "2026-05-16";
+    storeState.addTaskModalOpen = true;
+    rerender(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(dateInput.value).toBe("2026-05-16");
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ studyDate: "2026-05-16" }));
+  });
+
+  it("날짜를 고른 뒤 취소로 닫으면 그 날짜를 버려, 다음 날 추가할 때 오늘이 들어간다", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: "2026-05-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+
+    clock.today = "2026-05-16";
+    // 저장소 대역은 창을 닫지 않으므로 같은 화면에서 이어서 제출해 초기화 여부를 본다
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ studyDate: "2026-05-16" }));
+  });
+
+  it("추가한 뒤 창을 연 채 날짜가 바뀌면 다음 추가의 공부한 날은 바뀐 오늘이다", () => {
+    const onAdd = vi.fn();
+    render(<AddTaskModal categories={categories} strategies={strategies} onAdd={onAdd} />);
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "첫째" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ studyDate: "2026-05-15" }));
+
+    clock.today = "2026-05-16";
+    fireEvent.change(screen.getByPlaceholderText("복습할 내용"), { target: { value: "둘째" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ studyDate: "2026-05-16" }));
   });
 });
