@@ -372,7 +372,6 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("summary").textContent).toContain("streak:0");
   });
 
-  // 누르는 즉시 화면 목록을 먼저 바꾸고(revalidate:false) 그 뒤에 저장 요청을 보낸다.
   // 좁은 화면에서는 하단 메뉴가 화면 아래를 차지한다. 버튼이 메뉴 높이를 따라 올라가야 가려지지 않는다.
   it("새 학습 추가 버튼은 좁은 화면에서 하단 메뉴 높이만큼 올라가고, 넓은 화면에서는 24px을 유지한다", () => {
     mockUseSWRFor();
@@ -393,6 +392,7 @@ describe("DashboardPage", () => {
     expect(cls).toContain("md:hidden");
   });
 
+  // 누르는 즉시 화면 목록을 먼저 바꾸고(revalidate:false) 그 뒤에 저장 요청을 보낸다.
   describe("먼저 반영 후 저장", () => {
     const entry = (id: string, taskId: string) => ({
       review: { id, status: "pending" },
