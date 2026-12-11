@@ -28,8 +28,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             {/* 모바일에서 아래 알약은 본문 위에 떠 있다. 끝까지 스크롤했을 때 마지막 내용이 알약에 덮이지 않도록 빈 여백을 둔다. */}
             {isGuest && <div aria-hidden className="h-10 md:hidden" />}
             {isGuest && (
-              // 모바일은 하단 메뉴 위 1rem, 화면 왼쪽에 띄운다(fixed). 오른쪽은 대시보드의 추가 버튼(page.tsx) 자리다.
-              // 데스크톱은 본문 열 아래쪽에 붙여(sticky) 추가 버튼과 같은 열 안에서 보이게 한다.
+              // 모바일은 하단 메뉴 위 1rem, 화면 왼쪽에 띄운다(fixed). 데스크톱에서도 본문 열의 왼쪽이라 같은 쪽이다.
+              // 데스크톱은 본문 열 아래쪽에 붙인다(sticky).
               // 바닥에서의 거리는 두 경우 모두 "하단 메뉴 높이 + 1rem"이다(데스크톱은 메뉴 높이가 0).
               <div className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] left-4 z-40 rounded-full border bg-background px-3 py-1.5 text-xs shadow-sm md:sticky md:left-auto md:mt-2 md:w-fit">
                 <GuestSaveLink />

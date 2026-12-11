@@ -58,7 +58,7 @@
 */
 :root {
   /* 좁은 화면 하단 메뉴(components/layout/mobile-nav.tsx)의 높이.
-     메뉴 자체, 본문 아래 여백, 메뉴 위에 띄우는 버튼·알약이 모두 이 값에서 계산한다. */
+     메뉴 자체, 본문 아래 여백, 메뉴 위에 띄우는 게스트 알약이 모두 이 값에서 계산한다. */
   --bottom-nav-height: 4rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.003 260);

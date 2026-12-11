@@ -18,7 +18,7 @@ export function DashboardSummary({
   const rate = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : 0;
 
   return (
-    <Card className="mb-6">
+    <Card className="mb-3">
       <CardContent className="p-4 flex items-center gap-6">
         <div className="flex-1">
           <p className="text-sm text-muted-foreground">오늘 복습</p>

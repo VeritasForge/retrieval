@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 
 // SWR mock — useSWR과 mutate를 직접 mock. vi.hoisted로 mock factory보다 먼저 평가.
-const { mutateSpy, useSWRSpy } = vi.hoisted(() => ({
+const { mutateSpy, useSWRSpy, openAddTaskModalSpy } = vi.hoisted(() => ({
   mutateSpy: vi.fn(),
   useSWRSpy: vi.fn(),
+  openAddTaskModalSpy: vi.fn(),
 }));
 
 vi.mock("swr", () => ({
@@ -17,7 +18,7 @@ vi.mock("swr", () => ({
 // UI store mock
 vi.mock("@/stores/ui-store", () => ({
   useUiStore: (selector?: (s: { openAddTaskModal: () => void }) => unknown) => {
-    const state = { openAddTaskModal: vi.fn() };
+    const state = { openAddTaskModal: openAddTaskModalSpy };
     return selector ? selector(state) : state;
   },
 }));
@@ -183,6 +184,7 @@ describe("DashboardPage", () => {
   beforeEach(() => {
     mutateSpy.mockClear();
     useSWRSpy.mockReset();
+    openAddTaskModalSpy.mockClear();
     // mutation fetch는 mock — 실제 호출 안 함
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -372,24 +374,30 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("summary").textContent).toContain("streak:0");
   });
 
-  // 좁은 화면에서는 하단 메뉴가 화면 아래를 차지한다. 버튼이 메뉴 높이를 따라 올라가야 가려지지 않는다.
-  it("새 학습 추가 버튼은 좁은 화면에서 하단 메뉴 높이만큼 올라가고, 넓은 화면에서는 24px을 유지한다", () => {
+  // 추가 버튼은 화면에 띄우지 않고 본문 안, 요약 카드 바로 아래에 둔다.
+  it("'복습 추가' 버튼이 요약 카드 다음, 오늘 복습 목록 앞에 있다", () => {
     mockUseSWRFor();
     render(<DashboardPage />);
-    const cls = screen.getByLabelText("새 작업 추가").className.split(/\s+/);
-    expect(cls).toContain("bottom-[calc(var(--bottom-nav-height)+1rem)]");
-    expect(cls).toContain("md:bottom-6");
-    expect(cls).not.toContain("bottom-6");
+    const btn = screen.getByRole("button", { name: "복습 추가" });
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByTestId("summary").compareDocumentPosition(btn) & following).toBeTruthy();
+    expect(btn.compareDocumentPosition(screen.getByTestId("complete-btn")) & following).toBeTruthy();
   });
 
-  // 버튼은 좁은 화면에서 본문 위에 떠 있어서, 끝까지 스크롤하면 마지막 내용을 덮는다.
-  // 버튼 높이만큼의 빈 여백이 있어야 마지막 카드를 버튼 위로 올릴 수 있다.
-  it("좁은 화면에서만 보이는, 버튼 높이만큼의 끝 여백이 있다", () => {
+  it("'복습 추가' 버튼을 누르면 새 학습 추가 창을 연다", () => {
     mockUseSWRFor();
     render(<DashboardPage />);
-    const cls = screen.getByTestId("add-button-spacer").className.split(/\s+/);
-    expect(cls).toContain("h-14");
-    expect(cls).toContain("md:hidden");
+    screen.getByRole("button", { name: "복습 추가" }).click();
+    expect(openAddTaskModalSpy).toHaveBeenCalledTimes(1);
+  });
+
+  // 화면에 고정하면 스크롤을 따라다니며 내용 위에 떠 있게 된다.
+  it("'복습 추가' 버튼과 그 줄은 화면에 고정되지 않는다", () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    const btn = screen.getByRole("button", { name: "복습 추가" });
+    const tokens = [...btn.classList, ...btn.parentElement!.classList];
+    expect(tokens.filter((t) => /(^|:)(fixed|sticky)$/.test(t))).toEqual([]);
   });
 
   // 누르는 즉시 화면 목록을 먼저 바꾸고(revalidate:false) 그 뒤에 저장 요청을 보낸다.

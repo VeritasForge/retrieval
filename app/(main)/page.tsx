@@ -10,6 +10,7 @@ import { UpcomingReviews } from "@/components/dashboard/upcoming-reviews";
 import { OverduePanel } from "@/components/dashboard/overdue-panel";
 import { AddTaskModal } from "@/components/task/add-task-modal";
 import { EditTaskModal } from "@/components/task/edit-task-modal";
+import { Button } from "@/components/ui/button";
 import { useUiStore } from "@/stores/ui-store";
 import { fetcher } from "@/lib/fetcher";
 import {
@@ -160,6 +161,13 @@ export default function DashboardPage() {
         completedToday={data.completed.length}
         streak={streak}
       />
+      {/* 화면에 띄우지 않고 본문 안, 요약 카드 바로 아래 오른쪽에 둔다. */}
+      <div className="mb-6 flex justify-end">
+        <Button onClick={openAddTaskModal}>
+          <Plus className="h-4 w-4" />
+          복습 추가
+        </Button>
+      </div>
       {sessionFinished && <FirstSessionCard completedTodayCount={data.completed.length} />}
       <TodayReviews
         reviews={data.today}
@@ -191,22 +199,6 @@ export default function DashboardPage() {
         onEdit={handleEditTask}
         onDelete={handleDeleteTask}
       />
-
-      {/* 모바일에서 버튼은 본문 위에 떠 있다. 끝까지 스크롤했을 때 마지막 내용이 버튼에 덮이지 않도록
-          버튼 높이만큼 빈 여백을 둔다. 데스크톱은 버튼이 본문 흐름 안에 있어 필요 없다. */}
-      <div aria-hidden data-testid="add-button-spacer" className="h-14 md:hidden" />
-
-      {/* FAB - Floating Add Button
-          모바일은 하단 메뉴 위 1rem, 화면 오른쪽에 고정(fixed)한다. 메뉴 높이는 globals.css의 --bottom-nav-height에서 온다.
-          데스크톱(md 이상)은 본문 열 오른쪽 아래에 붙여(sticky)
-          큰 화면에서 버튼이 화면 오른쪽 끝에 떨어지지 않게 한다. */}
-      <button
-        onClick={openAddTaskModal}
-        className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-all hover:bg-primary-hover hover:scale-105 hover:shadow-lg md:sticky md:bottom-6 md:right-auto md:ml-auto md:mt-6"
-        aria-label="새 작업 추가"
-      >
-        <Plus className="h-6 w-6" />
-      </button>
     </>
   );
 }
