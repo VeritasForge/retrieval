@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 
-// SWR mock — useSWR과 mutate를 직접 mock. vi.hoisted로 mock factory보다 먼저 평가.
+// SWR mock(useSWR과 mutate를 직접 mock)과 UI store의 창 열기 spy. vi.hoisted로 mock factory보다 먼저 평가.
 const { mutateSpy, useSWRSpy, openAddTaskModalSpy } = vi.hoisted(() => ({
   mutateSpy: vi.fn(),
   useSWRSpy: vi.fn(),

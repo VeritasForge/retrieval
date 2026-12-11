@@ -52,4 +52,13 @@ describe("DashboardPage 첫 세션 카드", () => {
       view.unmount();
     }
   });
+
+  // '복습 추가' 버튼은 요약 카드 바로 아래에 둔다. 안내 카드가 그 사이에 끼면 버튼이 카드 밑으로 밀려난다.
+  it("안내 카드는 '복습 추가' 버튼 다음에 온다", () => {
+    mockReviews({ today: [], overdue: [], completed: [{}] });
+    render(<DashboardPage />);
+    const btn = screen.getByRole("button", { name: "복습 추가" });
+    const card = screen.getByTestId("first-session-card");
+    expect(btn.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
