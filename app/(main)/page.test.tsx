@@ -373,6 +373,26 @@ describe("DashboardPage", () => {
   });
 
   // 누르는 즉시 화면 목록을 먼저 바꾸고(revalidate:false) 그 뒤에 저장 요청을 보낸다.
+  // 좁은 화면에서는 하단 메뉴가 화면 아래를 차지한다. 버튼이 메뉴 높이를 따라 올라가야 가려지지 않는다.
+  it("새 학습 추가 버튼은 좁은 화면에서 하단 메뉴 높이만큼 올라가고, 넓은 화면에서는 24px을 유지한다", () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    const cls = screen.getByLabelText("새 작업 추가").className.split(/\s+/);
+    expect(cls).toContain("bottom-[calc(var(--bottom-nav-height)+1rem)]");
+    expect(cls).toContain("md:bottom-6");
+    expect(cls).not.toContain("bottom-6");
+  });
+
+  // 버튼은 좁은 화면에서 본문 위에 떠 있어서, 끝까지 스크롤하면 마지막 내용을 덮는다.
+  // 버튼 높이만큼의 빈 여백이 있어야 마지막 카드를 버튼 위로 올릴 수 있다.
+  it("좁은 화면에서만 보이는, 버튼 높이만큼의 끝 여백이 있다", () => {
+    mockUseSWRFor();
+    render(<DashboardPage />);
+    const cls = screen.getByTestId("add-button-spacer").className.split(/\s+/);
+    expect(cls).toContain("h-14");
+    expect(cls).toContain("md:hidden");
+  });
+
   describe("먼저 반영 후 저장", () => {
     const entry = (id: string, taskId: string) => ({
       review: { id, status: "pending" },
