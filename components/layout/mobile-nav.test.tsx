@@ -69,4 +69,11 @@ describe("MobileNav", () => {
       expect(screen.getByTestId(`nav-${href}`).getAttribute("data-prefetch")).toBe("true");
     }
   });
+
+  // 버튼·알약·본문 여백이 같은 값에서 위치를 계산하므로, 메뉴 높이도 그 값으로 정해져야 어긋나지 않는다.
+  it("[Happy] 메뉴 높이를 전역 값 --bottom-nav-height로 지정한다", () => {
+    pathnameHolder.value = "/";
+    render(<MobileNav />);
+    expect(screen.getByRole("navigation").className).toContain("h-(--bottom-nav-height)");
+  });
 });

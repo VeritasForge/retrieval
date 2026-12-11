@@ -57,6 +57,9 @@
    기본 테마는 어두운 쪽이며, 밝은 테마도 같은 구조를 따른다.
 */
 :root {
+  /* 좁은 화면 하단 메뉴(components/layout/mobile-nav.tsx)의 높이.
+     메뉴 자체, 본문 아래 여백, 메뉴 위에 띄우는 버튼·알약이 모두 이 값에서 계산한다. */
+  --bottom-nav-height: 4rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.003 260);
   --card: oklch(0.972 0.002 260);
@@ -91,6 +94,14 @@
   --sidebar-accent-foreground: oklch(0.21 0.003 260);
   --sidebar-border: oklch(0 0 0 / 8%);
   --sidebar-ring: oklch(0.56 0.2 256 / 60%);
+}
+
+/* 48rem은 Tailwind의 md와 같다. md 이상에서는 하단 메뉴가 없다(md:hidden).
+   calc() 안에서 길이와 더하므로 0에도 단위를 붙인다. */
+@media (min-width: 48rem) {
+  :root {
+    --bottom-nav-height: 0px;
+  }
 }
 
 .dark {
